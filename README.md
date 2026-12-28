@@ -1,0 +1,48 @@
+# Luma Calendar — v0.1 (demostración)
+
+Calendario móvil original, pensado para orientación vertical. Esta primera versión es un prototipo funcional local con eventos exclusivamente ficticios. No solicita permisos, no inicia sesión con Google y no accede a calendarios reales.
+
+## Probar
+
+No hay dependencias npm de producción ni compilación. Sirve la carpeta con un servidor HTTP:
+
+```sh
+python3 -m http.server 8080
+```
+
+En Windows: `py -m http.server 8080`. Abre `http://localhost:8080` en el navegador. Para acceder desde otro dispositivo de una red de confianza, sirve el directorio en la interfaz de red correspondiente, configura el cortafuegos apropiadamente y utiliza la dirección del equipo. En alojamiento HTTPS (por ejemplo, GitHub Pages si está disponible para el repositorio y plan), el manifiesto PWA y el service worker permiten instalación y caché de los archivos de la aplicación, sujeto al navegador. No se ha verificado la instalación en Android todavía.
+
+No abras index.html directamente mediante file://: utiliza HTTP o la versión autónoma entregada por separado.
+
+## Funciones presentes
+
+- Bienvenida con modo demostración y datos ficticios, sin conexión real a Google.
+- Dock flotante adaptado al teléfono, tema claro/oscuro/automático, fondo configurable y colores pastel.
+- Calendario mensual con puntos o puntos y tres carriles de prioridad de día completo, incluidos intervalos que atraviesan semanas.
+- Vista semanal de siete columnas y diaria con escala horaria desplazable, bloques proporcionales, selección y detalles; intervalos libres y marcas de coincidencia.
+- Agenda alternada por fechas, búsqueda por texto, fechas, calendario y etiquetas.
+- CRUD local de eventos, iconos, etiquetas reutilizables o de uso único, prioridades, recurrencias básicas, excepciones y recordatorios informativos.
+- Ajustes por sección, visibilidad de calendarios, historial, exportación JSON y persistencia local.
+- Manifest y caché de la interfaz para instalación web en navegadores compatibles.
+
+## Pruebas
+
+```sh
+npm test
+```
+
+Se prueban los algoritmos de fechas, recurrencias, coincidencias, prioridad y validación, además de un smoke test de la lógica de interfaz mediante un DOM simulado. Las pruebas de navegador, accesibilidad real, motor de diseño, gestos táctiles, rendimiento y PWA aún deben ejecutarse en Android. No hay compilación de dependencias necesaria.
+
+## Pendientes de integración
+
+- OAuth de Google y Calendar API con una cuenta inicial, solo después de configurar proyecto, permisos y orígenes autorizados. Calendarios de prueba antes de habilitar datos habituales.
+- Lectura/escritura incremental, permisos de cada calendario, prevención de duplicados y tratamiento de conflictos. Cuentas adicionales voluntarias después de validar la cuenta inicial.
+- Persistencia sincronizada de iconos, prioridades, etiquetas y preferencias. Se evaluarán las propiedades extendidas privadas de los eventos.
+- Notificaciones reales, invitados, videollamadas, enlaces accionables y recurrencias avanzadas, así como edición sin Internet con resolución de conflictos. La edición local de la demostración no es una cola de sincronización real.
+- Revisión de diseño en POCO, contraste y tamaño de controles, orientación, instalación y pruebas de series de eventos contra Google.
+
+Los eventos de muestra no constituyen una agenda real. No subir credenciales, datos sincronizados, exportaciones personales u otros secretos a GitHub.
+
+## Créditos
+
+Tipografía Manrope (OFL) e iconos Lucide (ISC/MIT), incluidos localmente con sus licencias en assets/. El icono de aplicación es un gráfico original.
