@@ -125,3 +125,43 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 
 .form-error[hidden]{display:none!important}
 .form-screen textarea{resize:none}
+
+/* v0.4.2 mobile usability: one scrolling area in week view, native IME
+   and an unobstructed editor; non-editable controls do not select text. */
+button,.chip,.timeline-header,.weekdays,.picker-years,.picker-months { -webkit-user-select:none;user-select:none; -webkit-touch-callout:none; }
+input,textarea { -webkit-user-select:text;user-select:text; }
+.week-screen{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.week-screen>.demo-status,.week-screen>.page-header,.week-screen>.period-nav{flex:none}
+.week-screen .page-header .create-btn{width:40px;height:40px;min-width:40px}
+.week-screen .calendar-view{display:flex;flex:1;min-height:0;flex-direction:column}
+.week-screen .timeline-card{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
+.week-screen .timeline-header,.week-screen .week-all,.week-screen .timeline-scroll-hint,.week-screen .conflict-notice{flex:none}
+.week-screen .timeline-scroll{flex:1;min-height:0;height:auto;overscroll-behavior-y:contain}
+.week-event:not(.overlap-icon-only) strong{word-break:normal;overflow-wrap:normal}
+.form-screen{top:var(--visible-top,0px);bottom:auto;height:var(--visible-height,100dvh);max-height:100dvh}
+.form-body{scroll-padding-block:12px 24px;overscroll-behavior:contain}
+.form-field input,.form-field textarea,.title-input textarea{scroll-margin-block:12px}
+.title-input textarea{border:0;background:transparent;font-size:1rem;font-weight:700;padding:7px 0;min-width:0;flex:1;resize:none;min-height:44px;max-height:138px;field-sizing:content;overflow:auto}
+.form-screen .form-header{position:relative}
+.sub-backdrop{top:var(--visible-top,0px);bottom:auto;height:var(--visible-height,100dvh);padding-top:4vh}
+.sub-backdrop .sheet{max-height:100%;scroll-padding:12px}
+.overlay-backdrop,.sub-backdrop{backdrop-filter:none;background:#29232e49}
+.searchbar input::-webkit-search-cancel-button{display:none}
+.search-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.search-filters select{min-width:0;width:100%;padding:9px 7px;text-overflow:ellipsis}
+.search-filters .outline-btn{white-space:nowrap}
+.detail-link{display:inline-flex;align-items:center;gap:6px;color:var(--accent-strong);font-weight:700;text-decoration:none;min-height:34px;overflow-wrap:anywhere}
+.detail-link .icon{width:16px;height:16px}
+.detail-row>div>span,.event-description{white-space:pre-line}
+.eyebrow-button{display:block;padding:0;border:0;background:none;text-align:left}
+.month-year-picker{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:stretch}
+.picker-year-column,.picker-month-column{display:flex;flex-direction:column;gap:8px;min-width:0}
+.picker-label{font-size:.75rem;font-weight:700;color:var(--sub);padding-inline:6px}
+.picker-years{height:282px;position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity;scrollbar-width:none;border-radius:17px;background:var(--surface-alt);padding:4px;touch-action:pan-y}
+.picker-years::-webkit-scrollbar{display:none}
+.picker-year{display:block;width:100%;min-height:44px;border-radius:12px;scroll-snap-align:center;font-size:.9rem;font-weight:700;color:var(--muted)}
+.picker-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(6,1fr);gap:6px;height:282px}
+.picker-date{min-height:42px;border-radius:14px;font-size:.85rem;font-weight:700;background:var(--surface);border:1px solid var(--line);padding:4px;overflow-wrap:normal}
+.picker-date.selected,.picker-year.selected{background:var(--accent-strong);color:var(--surface);border-color:transparent}
+@media(max-width:340px){.month-year-picker{grid-template-columns:62px minmax(0,1fr);gap:8px}.picker-date{font-size:.8rem}}
+@media(max-width:365px){.week-screen .page-header .create-btn{width:36px;height:36px;min-width:36px}.week-screen .header-actions{gap:4px}.week-screen .header-actions .outline-btn{padding:6px 10px}}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validClientId,mapCalendar,mapEvent,listCalendars,listEvents,readSnapshot,SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent} from "../google-calendar.js";
+import {validClientId,mapCalendar,mapEvent,plainDescription,listCalendars,listEvents,readSnapshot,SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent} from "../google-calendar.js";
 test("cliente OAuth web válido y permisos exclusivamente de lectura",()=>{
  assert.equal(validClientId("123-example.apps.googleusercontent.com"),true);
  assert.equal(validClientId("client-secret"),false);
@@ -50,4 +50,12 @@ test("creación recupera una respuesta perdida sin duplicar el evento",async()=>
  assert.deepEqual(await insertGoogleEvent("fake","cal",body,mock),body);assert.equal(posts,1);assert.equal(gets,1);
  await assert.rejects(insertGoogleEvent("fake","cal",body,async()=>({ok:false,status:503})),{uncertain:true});
  await assert.rejects(insertGoogleEvent("fake","cal",body,async()=>({ok:false,status:403})),{status:403});
+});
+
+test("descripciones HTML se muestran como texto limpio y no como código",()=>{
+ assert.equal(plainDescription('<p>A &amp; B</p><p>Encuentro<br>En línea</p>'),"A & B\nEncuentro\nEn línea");
+ assert.equal(plainDescription('<script>alert(1)</script><p>Texto <b>seguro</b></p>'),"Texto seguro");
+ assert.equal(plainDescription('a &lt; b &nbsp; &#x1f4c5;'),"a < b   📅");
+ const e=mapEvent({id:"g",start:{date:"2027-01-11"},end:{date:"2027-01-12"},description:"<p>Descripción</p>",htmlLink:"https://calendar.google.com/event?eid=test"},"cal");
+ assert.equal(e.description,"Descripción");assert.equal(e.googleLink,"https://calendar.google.com/event?eid=test");
 });

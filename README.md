@@ -103,3 +103,10 @@ Tipografía Manrope (OFL) e iconos Lucide (ISC/MIT), incluidos localmente con su
 
 - El formulario abierto conserva su contenedor y sus controles, actualizando el contenido en el DOM sin animar la pantalla ni reiniciar el desplazamiento. La descripción y los campos de texto conservan la composición del teclado y el valor al seleccionar etiquetas, prioridad, día completo, iconos y opciones avanzadas. Los errores de guardado se muestran y llevan el área de error a la vista.
 - Prueba de regresión de navegador móvil con Chromium y API Google simulada: `python tests/form-browser.py` (requiere Playwright y Chromium).
+
+### 0.4.2 — revisión de experiencia móvil
+- La semana ocupa una pantalla fija: horas desplazables, sin tarjeta inferior duplicada; tocar un evento abre la misma ficha que en día/agenda. Se conserva hora visible al cambiar de periodo y día seleccionado al abrir una cita.
+- Android utiliza la conexión de entrada estándar en lugar de la captura simplificada, y el WebView considera los márgenes del teclado. El formulario adapta su altura a la ventana visible y mantiene a la vista el campo activo. Pendiente validar autocorrección y escritura gestual en Gboard físico.
+- Se evita seleccionar texto de botones/etiquetas, se muestran descripciones de Google como texto seguro y enlaces mediante acciones, se evita duplicar fechas en búsqueda y se actualiza el texto de recordatorios.
+- Selector de la cabecera dedicado a mes y año: lista vertical desplazable de años y doce botones de mes, con navegación directa al mes elegido, conservando el día cuando existe (o ajustándolo al último del mes). No exige una fecha exacta. Los demás selectores nativos (hora, recurrencia, etc.) se mantienen por ahora. Se conserva el dock y se elimina el desenfoque del fondo de las fichas.
+- No cambia el esquema de autorización, ni se incorporan edición/eliminación de eventos existentes de Google en esta revisión.

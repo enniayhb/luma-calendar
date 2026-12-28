@@ -25,6 +25,38 @@ with sync_playwright() as p:
  };""")
  page.goto(url)
  page.locator('[data-action="start-demo"]').click()
+ # Week fits a mobile screen; only the time grid scrolls. Event opens a sheet.
+ page.locator('[data-action="view"][data-view="week"]').click()
+ assert page.locator('.week-screen').count()==1
+ assert page.locator('.week-screen .event-card').count()==0
+ assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1")
+ grid=page.locator('#timeline-scroll')
+ assert grid.evaluate('e=>e.scrollHeight>e.clientHeight && e.clientHeight>100')
+ week_event=page.locator('.week-event').first
+ week_event.scroll_into_view_if_needed()
+ before=grid.evaluate('e=>e.scrollTop')
+ week_event.click()
+ assert page.locator('.details-sheet').is_visible()
+ page.locator('.details-sheet [data-action="close"]').click()
+ assert abs(grid.evaluate('e=>e.scrollTop')-before)<2
+ week_scroll=grid.evaluate('e=>e.scrollTop')
+ page.locator('[data-action="next"]').click()
+ assert abs(grid.evaluate('e=>e.scrollTop')-week_scroll)<2
+ page.locator('[data-action="pick-year"]').click()
+ assert page.locator('.date-sheet input[type=date], .picker-days').count()==0
+ assert page.locator('.picker-months .picker-date').count()==12
+ current_year=int(page.locator('.picker-year.selected').inner_text())
+ sheet=page.locator('.date-sheet')
+ page.evaluate("window.pickerSheet=document.querySelector('.date-sheet')")
+ page.locator(f'.picker-years [data-value="{current_year+1}"]').click()
+ assert page.locator('.picker-year.selected').inner_text()==str(current_year+1)
+ assert page.evaluate("window.pickerSheet===document.querySelector('.date-sheet')")
+ page.locator('.picker-months [data-value="2"]').click()
+ assert sheet.count()==0
+ assert str(current_year+1) in page.locator('.page-header .eyebrow').inner_text()
+ page.locator('[data-action="view"][data-view="month"]').click()
+ page.locator('[data-action="today"]').click()
+
  page.locator('[data-action="tab"][data-tab="settings"]').click()
  page.locator('[data-action="setting"][data-setting="google"]').click()
  page.locator('[data-action="google-authorize"]').click()
@@ -43,6 +75,15 @@ with sync_playwright() as p:
  assert page.get_by_text('2 seleccionadas').is_visible()
  page.locator('[data-action="form-more"]').click()
  page.locator('[data-field="link"]').fill('https://example.com')
+ # Simulate Android resizing the WebView for an IME. The focused lower field
+ # must be readable and remain in place instead of jumping to the title.
+ page.set_viewport_size({'width':393,'height':470})
+ page.wait_for_timeout(250)
+ assert page.evaluate("(()=>{const e=document.activeElement,r=e.getBoundingClientRect(),c=document.querySelector('.form-body').getBoundingClientRect();return e.dataset.field==='link'&&r.bottom<=Math.min(c.bottom,visualViewport.height)+1&&r.top>=c.top-1})()")
+ assert page.evaluate("getComputedStyle(document.querySelector('.chip')).userSelect==='none'")
+ page.set_viewport_size({'width':393,'height':830})
+ page.wait_for_timeout(100)
+
  page.locator('[data-field="repeat"]').select_option('weekly')
  page.locator('[data-field="until"]').fill('2030-01-01')
  assert page.locator('[data-field="link"]').input_value()=='https://example.com'

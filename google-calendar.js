@@ -1,5 +1,5 @@
 // Google Calendar adapter: read and explicitly create events. No secrets, tokens, or event contents are persisted here.
-import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.4.1";
+import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.4.2";
 export const SCOPES=[
  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
  "https://www.googleapis.com/auth/calendar.events.readonly"
@@ -55,6 +55,21 @@ function localDateTime(value){
  if(Number.isNaN(+d))return null;
  return {date:iso(d),time:pad(d.getHours())+":"+pad(d.getMinutes())};
 }
+// Google returns HTML descriptions. Convert markup to display text without
+// attaching any untrusted elements, image URLs, or scripts to the document.
+export function plainDescription(value){
+ const named={amp:"&",lt:"<",gt:">",quot:'"',apos:"'",nbsp:" ",ndash:"–",mdash:"—",hellip:"…"};
+ return String(value??"").replace(/<!--[\s\S]*?-->/g,"")
+  .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"")
+  .replace(/<\s*br\s*\/?\s*>|<\/\s*(?:p|div|li|h[1-6]|tr|blockquote)\s*>/gi,"\n")
+  .replace(/<\s*li(?:\s[^>]*)?>/gi,"• ")
+  .replace(/<\/?[a-z][a-z0-9:-]*(?:\s+(?:"[^"]*"|'[^']*'|[^'">])*)?\s*\/?>/gi,"")
+  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(whole,key)=>{
+    const k=key.toLowerCase();if(k[0]!=="#")return named[k]??whole;
+    const n=k.startsWith("#x")?parseInt(k.slice(2),16):parseInt(k.slice(1),10);
+    return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):whole;
+  }).replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+}
 export function mapEvent(g,calId){
  if(!g?.id||g.status==="cancelled"||!g.start||!g.end)return null;
  const allDay=!!g.start.date;
@@ -65,7 +80,7 @@ export function mapEvent(g,calId){
  const p=g.extendedProperties?.private||{};
  let tags=[];try{const x=JSON.parse(p.lumaTags||"[]");if(Array.isArray(x))tags=x.filter(t=>typeof t==="string").slice(0,50)}catch{}
  const icon=ICON_CATALOG.includes(p.lumaIcon)?p.lumaIcon:"";
- return {id:JSON.stringify([calId,g.id]),calendarId:calId,title:g.summary||"Sin título",description:g.description||"",location:g.location||"",link:p.lumaLink||g.htmlLink||"",startDate:start.date,endDate:end.date,startTime:start.time,endTime:end.time,allDay,repeat:"none",priority:["high","normal","low"].includes(p.lumaPriority)?p.lumaPriority:"normal",tags,icon,reminders:g.reminders?.overrides?.map(r=>r.minutes).filter(Number.isFinite)||[],exceptions:[],until:"",interval:1,googleId:g.id,googleRecurringId:g.recurringEventId||null,googleEtag:g.etag||null,google:true};
+ return {id:JSON.stringify([calId,g.id]),calendarId:calId,title:g.summary||"Sin título",description:plainDescription(g.description),location:g.location||"",link:p.lumaLink||g.htmlLink||"",googleLink:g.htmlLink||"",startDate:start.date,endDate:end.date,startTime:start.time,endTime:end.time,allDay,repeat:"none",priority:["high","normal","low"].includes(p.lumaPriority)?p.lumaPriority:"normal",tags,icon,reminders:g.reminders?.overrides?.map(r=>r.minutes).filter(Number.isFinite)||[],exceptions:[],until:"",interval:1,googleId:g.id,googleRecurringId:g.recurringEventId||null,googleEtag:g.etag||null,google:true};
 }
 export async function readSnapshot(token,from,to,{fetcher=fetch,custom={}}={}){
  const raw=await listCalendars(token,fetcher);

@@ -5,6 +5,10 @@ import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.ViewGroup;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -42,6 +46,20 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LumaGooglePlugin.class);
         super.onCreate(savedInstanceState);
+        // Capacitor's default edge-to-edge margin handler omits the IME insets.
+        // Resize the WebView to the visible area, including the on-screen keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(getBridge().getWebView(), (v, windowInsets) -> {
+            Insets system = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            int bottom = Math.max(system.bottom, ime.bottom);
+            if (params.leftMargin != system.left || params.topMargin != system.top || params.rightMargin != system.right || params.bottomMargin != bottom) {
+                params.setMargins(system.left, system.top, system.right, bottom);
+                v.setLayoutParams(params);
+            }
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(getBridge().getWebView());
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (getBridge() == null) { moveTaskToBack(true); return; }

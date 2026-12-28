@@ -1,7 +1,7 @@
 import {ICONS} from "./assets/icons.js";
-import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.4.1";
+import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.4.2";
 
-import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent,mapEvent,validClientId,readSnapshot} from "./google-calendar.js?v=0.4.1";
+import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent,mapEvent,validClientId,readSnapshot} from "./google-calendar.js?v=0.4.2";
 
 const nativeAndroid=globalThis.Capacitor?.isNativePlatform?.()===true&&globalThis.Capacitor?.getPlatform?.()==="android";
 const nativeGoogle=()=>globalThis.Capacitor?.Plugins?.LumaGoogle;
@@ -200,7 +200,7 @@ function dock(){
  return `<nav class="dock" aria-label="Navegación principal">${tabs.map(([id,ic,n])=>`<button type="button" data-action="tab" data-tab="${id}" class="dock-item ${state.tab===id?"active":""} ${id}" aria-current="${state.tab===id?"page":"false"}">${icon(ic)}<span>${n}</span></button>`).join("")}</nav>`
 }
 function welcome(){return `<main class="welcome"><div class="welcome-inner"><img class="brand-icon" src="./assets/icon-512.png" alt=""><h1>luma<span>.</span></h1><p class="subtitle">Organiza tu tiempo, a tu ritmo.</p><div class="welcome-actions"><button class="primary" data-action="connect-google">${icon("cloud")} Conectar con Google</button><button class="quiet-btn" data-action="start-demo">Explorar con eventos de ejemplo</button></div><p class="footnote">Versión de demostración · tus datos permanecen en este dispositivo</p></div></main>`}
-function header(title,small="",actions="",clickDate=false){return `<header class="page-header"><div class="heading">${small?`<p class="eyebrow">${esc(small)}</p>`:""}<h1>${clickDate?btn("pick-date",esc(title)+icon("chevron-down"),"","title-button","Elegir fecha"):esc(title)}</h1></div><div class="header-actions">${actions}</div></header>`}
+function header(title,small="",actions="",clickDate=false){return `<header class="page-header"><div class="heading">${small?(clickDate?btn("pick-year",esc(small),"","eyebrow eyebrow-button","Elegir año y mes"):`<p class="eyebrow">${esc(small)}</p>`):""}<h1>${clickDate?btn("pick-date",esc(title)+icon("chevron-down"),"","title-button","Elegir mes y año"):esc(title)}</h1></div><div class="header-actions">${actions}</div></header>`}
 function navigation(){return `<div class="period-nav">${btn("previous",icon("chevron-left"),"","nav-arrow","Periodo anterior")}<div class="segments" role="group" aria-label="Vista de calendario">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,n])=>`<button data-action="view" data-view="${v}" class="${state.view===v?"active":""}">${n}</button>`).join("")}</div>${btn("next",icon("chevron-right"),"","nav-arrow","Periodo siguiente")}</div>`}
 function filterButton(){const active=state.filterCalendars!==null||state.filterTags.length>0;return btn("filters",icon("list-filter")+(active?'<i class="filter-dot"></i>':""),"","icon-button","Filtrar eventos")}
 const todayButton=()=>btn("today","Hoy","","outline-btn","Ir a hoy");
@@ -209,7 +209,7 @@ function conflictNotice(ids,period,from,to){
  return count?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(from)}" data-to="${esc(to)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>${count} eventos coinciden${period?" "+period:""}. Toca para ver cuáles.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:"";
 }
 function eventCard(e,{desc=false,compact=false,dateLabel="",full=false,ongoing=false,conflict=false}={}){
- return `<button type="button" class="event-card ${compact?"compact":""} ${isSelected(e)?"selected":""}" style="${colorStyle(e)}" data-action="details" data-occ="${esc(e.occurrenceId)}"><div class="event-copy"><span class="event-meta">${esc(dateLabel?dateLabel+" · "+timing(e):timing(e))}${ongoing?" · En curso":""}</span>${conflict?`<span class="event-conflict">${icon("clock-alert")} Horario coincidente</span>`:""}<strong>${esc(e.title)}</strong>${e.location?`<span class="event-location">${esc(e.location)}</span>`:""}${desc&&e.description?`<span class="event-description">${esc(e.description)}</span>`:""}${full?`<span class="event-description">${esc(duration(e))} · ${esc(getCal(e.calendarId).name)}${(e.repeat!=="none"||e.googleRecurringId)?" · Recurrente":""}</span>`:""}</div><span class="event-icon">${icon(eIcon(e))}</span></button>`
+ return `<button type="button" class="event-card ${compact?"compact":""} ${isSelected(e)?"selected":""}" style="${colorStyle(e)}" data-action="details" data-occ="${esc(e.occurrenceId)}"><div class="event-copy"><span class="event-meta">${esc(dateLabel?dateLabel+" · "+(e.allDay?"Todo el día":e.startTime+" – "+e.endTime):timing(e))}${ongoing?" · En curso":""}</span>${conflict?`<span class="event-conflict">${icon("clock-alert")} Horario coincidente</span>`:""}<strong>${esc(e.title)}</strong>${e.location?`<span class="event-location">${esc(e.location)}</span>`:""}${desc&&e.description?`<span class="event-description">${esc(e.description)}</span>`:""}${full?`<span class="event-description">${esc(duration(e))} · ${esc(getCal(e.calendarId).name)}${(e.repeat!=="none"||e.googleRecurringId)?" · Recurrente":""}</span>`:""}</div><span class="event-icon">${icon(eIcon(e))}</span></button>`
 }
 function renderMonth(){
  const weeks=monthWeeks(state.day,+data.prefs.firstDay),from=weeks[0][0],to=weeks.at(-1)[6],events=getOccs(from,to),first=+data.prefs.firstDay;
@@ -252,18 +252,16 @@ function timeline(){
   }
   cells+=slices.map(e=>{
    let width=100/e.laneCount,left=width*e.lane,height=Math.max(12,(e.minuteEnd-e.minuteStart)*px),iconOnly=week&&e.overlap;
-   return `<button class="timeline-event ${week?"week-event":"day-event"} ${e.overlap?"overlap":""} ${iconOnly?"overlap-icon-only":""} ${isSelected(e)?"chosen":""}" data-action="${week?"select-week":"details"}" data-occ="${esc(e.occurrenceId)}" style="top:${e.minuteStart*px}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);${colorStyle(e)}" aria-label="${esc(e.title+" "+timing(e)+(e.overlap?" · Coincidencia de horario":""))}">${week?(iconOnly?icon(eIcon(e)):`<strong>${esc(e.title)}</strong>${height>31?icon(eIcon(e)):""}`):`<span class="timeline-event-copy"><small>${esc(e.startTime+" – "+e.endTime)}</small>${e.overlap?`<span class="timeline-conflict">${icon("clock-alert")} Coincide</span>`:""}<strong>${esc(e.title)}</strong>${height>65&&e.location?`<span>${esc(e.location)}</span>`:""}</span>${height>37?icon(eIcon(e)):""}`}</button>`
+   return `<button class="timeline-event ${week?"week-event":"day-event"} ${e.overlap?"overlap":""} ${iconOnly?"overlap-icon-only":""} ${isSelected(e)?"chosen":""}" data-action="details" data-day="${ds}" data-occ="${esc(e.occurrenceId)}" style="top:${e.minuteStart*px}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);${colorStyle(e)}" aria-label="${esc(e.title+" "+timing(e)+(e.overlap?" · Coincidencia de horario":""))}">${week?(iconOnly?icon(eIcon(e)):`<strong>${esc(e.title)}</strong>${height>31?icon(eIcon(e)):""}`):`<span class="timeline-event-copy"><small>${esc(e.startTime+" – "+e.endTime)}</small>${e.overlap?`<span class="timeline-conflict">${icon("clock-alert")} Coincide</span>`:""}<strong>${esc(e.title)}</strong>${height>65&&e.location?`<span>${esc(e.location)}</span>`:""}</span>${height>37?icon(eIcon(e)):""}`}</button>`
   }).join("");
   if(ds===todayStr){cells+=`<div class="now-line" style="top:${(now.getHours()*60+now.getMinutes())*px}px"></div>`}
   return `<div class="timeline-column" data-day="${ds}" style="--hour:${rowH}px;height:${rowH*24}px">${cells}</div>`
  }).join("");
- let sel=getOcc(state.selected);if(week&&(!sel||!events.some(e=>e.occurrenceId===sel.occurrenceId)))sel=events.find(e=>!e.allDay&&occursOn(e,state.day))||events.find(e=>!e.allDay)||events[0];
- if(week&&sel)state.selected=sel.occurrenceId;
- return `${conflictNotice(conflicts,week?"esta semana":"este día",days[0],days.at(-1))}<div class="timeline-card">${weekHead}${allDay}<div class="timeline-scroll" id="timeline-scroll" style="--hours:${rowH}px" data-scale="${rowH}"><div class="timeline-grid ${week?"weekly":"daily"}"><div class="time-axis">${ticks}</div>${cols}</div></div><div class="timeline-scroll-hint">${icon("chevron-down")} Desliza para recorrer las horas</div></div>${week?`<div class="section-heading"><div><h2>${sel?weekday(sel.startDate)+", "+fmt(sel.startDate):weekday(state.day)+", "+fmt(state.day)}</h2></div>${newButton()}</div>${sel?eventCard(sel,{desc:true,full:true,conflict:conflicts.has(sel.occurrenceId)}):empty("calendar-days","Selecciona un evento para ver sus detalles.")}`:`<div class="section-heading bottom-new"><span></span>${newButton()}</div>`}`
+ return `${conflictNotice(conflicts,week?"esta semana":"este día",days[0],days.at(-1))}<div class="timeline-card">${weekHead}${allDay}<div class="timeline-scroll" id="timeline-scroll" style="--hours:${rowH}px" data-scale="${rowH}"><div class="timeline-grid ${week?"weekly":"daily"}"><div class="time-axis">${ticks}</div>${cols}</div></div><div class="timeline-scroll-hint">${icon("chevron-down")} Desliza para recorrer las horas</div></div>${week?"":`<div class="section-heading bottom-new"><span></span>${newButton()}</div>`}`
 }
 function renderWeekAllDay(events,days){
  let all=assignAllDayLanes(events,days);
- let html=all.lanes.map((lane,i)=>lane.length?`<div class="week-all-row">${lane.map(e=>`<button data-action="details" data-occ="${esc(e.occurrenceId)}" class="week-all-bar" style="--start:${e.from};--length:${e.to-e.from+1};${colorStyle(e)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join("")}</div>`:"").join("");
+ let html=all.lanes.map((lane,i)=>lane.length?`<div class="week-all-row">${lane.map(e=>`<button data-action="details" data-day="${days[e.from]}" data-occ="${esc(e.occurrenceId)}" class="week-all-bar" style="--start:${e.from};--length:${e.to-e.from+1};${colorStyle(e)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join("")}</div>`:"").join("");
  return html?`<div class="week-all"><span>${icon("sun")}</span><div>${html}${all.overflow.some(Boolean)?`<small>+ eventos de día completo: consulta la fecha</small>`:""}</div></div>`:""
 }
 function renderCalendar(){
@@ -271,7 +269,7 @@ function renderCalendar(){
  if(state.view==="month"){title=cap(fmt(state.day,{month:"long"}));small=yr;}
  else if(state.view==="week"){let a=weekStart(state.day,+data.prefs.firstDay),b=addDays(a,6);title=fmt(a,{day:"numeric"})+" – "+fmt(b,{day:"numeric",...(a.slice(0,7)!==b.slice(0,7)?{month:"short"}:{})});small=cap(fmt(a,{month:"long",year:"numeric"}));}
  else{title=weekday(state.day)+", "+fmt(state.day,{day:"numeric"});small=cap(fmt(state.day,{month:"long",year:"numeric"}));}
- return header(title,small,filterButton()+todayButton(),true)+navigation()+`<section class="calendar-view" id="calendar-view">${state.view==="month"?renderMonth():timeline()}</section>`
+ return header(title,small,filterButton()+todayButton()+(state.view==="week"?newButton():""),true)+navigation()+`<section class="calendar-view" id="calendar-view">${state.view==="month"?renderMonth():timeline()}</section>`
 }
 function agendaWindow(){
  const t=today();switch(state.agendaPeriod){
@@ -302,7 +300,7 @@ function searchResults(){
  return `<p class="result-count">${list.length} ${list.length===1?"resultado":"resultados"}</p><div class="event-list search-results">${list.length?list.slice(0,150).map(e=>eventCard(e,{compact:true,dateLabel:rangeText(e)+" "+date(e.startDate).getFullYear()})).join(""):empty("search-x","No se encontraron eventos.")}${list.length>150?'<p class="muted">Acota el periodo para ver más coincidencias.</p>':""}</div>`
 }
 function renderSearch(){
- return header("Buscar","",filterButton())+`<div class="searchbar">${icon("search")}<input type="search" id="search-input" autocomplete="off" aria-label="Buscar eventos" placeholder="Buscar un evento..." value="${esc(state.search)}">${btn("clear-search",icon("x"),"","icon-button","Borrar búsqueda")}</div><div class="segments search-segments">${[["all","Todos"],["future","Próximos"],["past","Pasados"]].map(([v,n])=>`<button class="${state.searchPeriod===v?"active":""}" data-action="search-period" data-value="${v}">${n}</button>`).join("")}</div><div class="search-filters"><select aria-label="Filtrar por calendario" data-action-change="search-calendar">${option("all","Todos los calendarios",state.searchCalendar)}${data.calendars.map(c=>option(c.id,c.name,state.searchCalendar)).join("")}</select><select aria-label="Filtrar por etiqueta" data-action-change="search-tag">${option("","Todas las etiquetas",state.searchTag)}${allTags().map(t=>option(t,t,state.searchTag)).join("")}</select>${btn("search-range",icon("calendar-range")+(state.searchRange?" Rango activo":" Fechas"),"","outline-btn")}</div>${state.searchRange?`<div class="two-cols"><label>Desde<input type="date" value="${state.searchStart}" data-action-change="search-start"></label><label>Hasta<input type="date" value="${state.searchEnd}" data-action-change="search-end"></label></div>`:""}<div id="search-results">${searchResults()}</div>`
+ return header("Buscar","",filterButton())+`<div class="searchbar">${icon("search")}<input type="search" id="search-input" autocomplete="off" spellcheck="true" autocorrect="on" autocapitalize="sentences" enterkeyhint="search" aria-label="Buscar eventos" placeholder="Buscar un evento..." value="${esc(state.search)}">${btn("clear-search",icon("x"),"","icon-button","Borrar búsqueda")}</div><div class="segments search-segments">${[["all","Todos"],["future","Próximos"],["past","Pasados"]].map(([v,n])=>`<button class="${state.searchPeriod===v?"active":""}" data-action="search-period" data-value="${v}">${n}</button>`).join("")}</div><div class="search-filters"><select aria-label="Filtrar por calendario" data-action-change="search-calendar">${option("all","Calendarios",state.searchCalendar)}${data.calendars.map(c=>option(c.id,c.name,state.searchCalendar)).join("")}</select><select aria-label="Filtrar por etiqueta" data-action-change="search-tag">${option("","Etiquetas",state.searchTag)}${allTags().map(t=>option(t,t,state.searchTag)).join("")}</select>${btn("search-range",icon("calendar-range")+(state.searchRange?" Rango activo":" Fechas"),"","outline-btn")}</div>${state.searchRange?`<div class="two-cols"><label>Desde<input type="date" value="${state.searchStart}" data-action-change="search-start"></label><label>Hasta<input type="date" value="${state.searchEnd}" data-action-change="search-end"></label></div>`:""}<div id="search-results">${searchResults()}</div>`
 }
 function allTags(){return [...new Set([...data.tags,...data.events.flatMap(e=>e.tags||[])])].sort((a,b)=>a.localeCompare(b,"es"))}
 const settingsRows=[
@@ -353,19 +351,19 @@ function renderSettings(){
  else if(s==="calendar")html=`<div class="setting-group">${prefSelect("defaultView","Vista inicial",[["month","Mes"],["week","Semana"],["day","Día"]])}${prefSelect("firstDay","Primer día de la semana",[["1","Lunes"],["0","Domingo"]])}${prefSelect("indicators","Indicadores",[["mixed","Puntos y barras"],["dots","Puntos"]])}${inputPref("hourStart","Horario habitual desde","time")}${inputPref("hourEnd","Horario habitual hasta","time")}${toggle("autoHours","Ajustar al primer evento","Las demás horas siguen disponibles.")}${prefSelect("density","Espaciado entre horas",[["compact","Compacto"],["normal","Normal"],["wide","Amplio"]])}</div>`;
  else if(s==="agenda")html=`<div class="setting-group">${prefSelect("agendaPeriod","Periodo inicial",[["upcoming","Próximos eventos"],["week","Esta semana"],["month","Este mes"],["past","Pasados"]])}${toggle("agendaDescriptions","Mostrar descripciones breves")}${toggle("agendaPast","Incluir eventos recientes pasados")}</div>`;
  else if(s==="search")html=`<div class="setting-group">${toggle("history","Guardar historial")}${toggle("rememberSearchFilters","Conservar últimos filtros")}<div class="setting-block"><button class="outline-btn" data-action="clear-history">Borrar búsquedas recientes</button></div></div>`;
- else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">Los recordatorios se guardan en los eventos de prueba. Las notificaciones reales se conectarán con Google Calendar en una siguiente etapa.</p>`;
+ else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">${inGoogle()?"El recordatorio se envía a Google Calendar al crear un evento. Las notificaciones dependen de Google Calendar y de los permisos de tu teléfono.":"En demostración se guardan los recordatorios localmente, sin notificaciones."}</p>`;
  else if(s==="google")html=googlePanel()+googleDiagnostics()+(!inGoogle()?`<div class="setting-group"><div class="setting-block"><strong>Datos de demostración</strong><p class="muted">Tus ejemplos y eventos locales permanecen separados.</p><button class="outline-btn" data-action="reset-demo">Restablecer ejemplos</button></div></div>`:"");
- else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.4.1 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Puedes consultar y crear eventos en Google Calendar. La edición y eliminación aún no están disponibles. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
+ else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.4.2 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Puedes consultar y crear eventos en Google Calendar. La edición y eliminación aún no están disponibles. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
  return settingHeader(title)+html
 }
-function render({reset=false,preserveTimeline=true,animate=false}={}){
- applyTheme();let pos=window.scrollY,oldTimeline=document.querySelector("#timeline-scroll")?.scrollTop||0;
+function render({reset=false,preserveTimeline=true,keepHour=false,animate=false}={}){
+ applyTheme();let pos=window.scrollY,previousTimeline=document.querySelector("#timeline-scroll"),oldTimeline=previousTimeline?.scrollTop||0;
  occCache=new Map();
  if(!data.onboarded){root.innerHTML=welcome();renderOverlays();return}
  let content=state.tab==="calendar"?renderCalendar():state.tab==="agenda"?renderAgenda():state.tab==="search"?renderSearch():renderSettings();
- root.innerHTML=`<main class="screen ${state.tab}-screen${animate&&motionEnabled()?" screen-arrive":""}">${modeStatus()}${content}</main>${dock()}`;
+ root.innerHTML=`<main class="screen ${state.tab}-screen${state.tab==="calendar"&&state.view==="week"?" week-screen":""}${animate&&motionEnabled()?" screen-arrive":""}">${modeStatus()}${content}</main>${dock()}`;
  const tl=document.querySelector("#timeline-scroll"),key=state.view+"|"+(state.view==="week"?weekStart(state.day,+data.prefs.firstDay):state.day);
- if(tl){if(preserveTimeline&&state.lastTimelineKey===key)tl.scrollTop=oldTimeline;else{let start=minutes(data.prefs.hourStart);if(data.prefs.autoHours){const ds=state.view==="week"?weekStart(state.day,+data.prefs.firstDay):state.day,ed=state.view==="week"?addDays(ds,6):ds,ev=getOccs(ds,ed).filter(e=>!e.allDay);if(ev.length)start=Math.min(...ev.map(e=>minutes(e.startTime)));}tl.scrollTop=Math.max(0,start*Number(tl.dataset.scale)/60-12)}state.lastTimelineKey=key}
+ if(tl){if(previousTimeline&&(keepHour||(preserveTimeline&&state.lastTimelineKey===key)))tl.scrollTop=oldTimeline;else{let start=minutes(data.prefs.hourStart);if(data.prefs.autoHours){const ds=state.view==="week"?weekStart(state.day,+data.prefs.firstDay):state.day,ed=state.view==="week"?addDays(ds,6):ds,ev=getOccs(ds,ed).filter(e=>!e.allDay);if(ev.length)start=Math.min(...ev.map(e=>minutes(e.startTime)));}tl.scrollTop=Math.max(0,start*Number(tl.dataset.scale)/60-12)}state.lastTimelineKey=key}
  if(reset)window.scrollTo(0,0);else if(pos)window.scrollTo(0,pos);
  renderOverlays();maybeRefreshGoogle()
 }
@@ -395,17 +393,18 @@ function conflictsContent(){
 function detailContent(e){
  if(!e)return empty("calendar-days","El evento ya no está disponible.");
  const info=(ic,label,value)=>value?`<div class="detail-row">${icon(ic)}<div>${label?`<small>${label}</small>`:""}<span>${esc(value)}</span></div></div>`:"";
+ const linkRow=(label,url)=>{try{const u=new URL(url);if(!["https:","http:"].includes(u.protocol))return "";return `<div class="detail-row">${icon("link")}<div><small>${esc(label)}</small><a class="detail-link" href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${label==="Google Calendar"?"Abrir en Google Calendar":"Abrir enlace"} ${icon("chevron-right")}</a></div></div>`}catch{return ""}};
  const repeats={daily:"Cada día",weekly:"Cada semana",monthly:"Cada mes",yearly:"Cada año"};
  const conflicts=e.allDay?[]:getOccs(e.startDate,e.endDate,false).filter(other=>other.occurrenceId!==e.occurrenceId&&overlapWith(e,other));
- return `${state.conflictContext?btn("back-conflicts",icon("arrow-left")+" Coincidencias","","quiet-btn small","Volver a coincidencias"):""}<div class="detail-title"><div><span class="eyebrow">${esc(getCal(e.calendarId).name)}</span><h2>${esc(e.title)}</h2></div><span class="detail-icon" style="${colorStyle(e)}">${icon(eIcon(e))}</span></div>${conflicts.length?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(e.startDate)}" data-to="${esc(e.endDate)}" data-scope="all" data-occ="${esc(e.occurrenceId)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>Coincide con ${esc(conflicts.map(other=>other.title+" ("+timing(other)+")").join("; "))}.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:""}<div class="detail-rows">${info("calendar-days","Fecha",rangeText(e)+" "+date(e.startDate).getFullYear())}${info("clock","Horario",timing(e)+" · "+duration(e))}${info("map-pin","Ubicación",e.location)}${info("align-left","Descripción",e.description)}${info("bell","Recordatorios",e.reminders?.length?e.reminders.map(n=>n===1440?"1 día antes":n+" min antes").join(", "):"")}${info("repeat","Recurrencia",e.googleRecurringId?"Evento recurrente de Google":repeats[e.repeat])}${e.allDay?info("flag","Prioridad visual",{high:"Alta",normal:"Normal",low:"Baja"}[e.priority]||"Normal"):""}${info("link","Enlace",e.link)}${e.tags?.length?`<div class="detail-row">${icon("tags")}<div><small>Etiquetas</small><div class="chips">${e.tags.map(t=>`<span class="chip selected">${esc(t)}</span>`).join("")}</div></div></div>`:""}</div>${inGoogle()?'<p class="muted google-readonly-note">Evento de Google · edición y eliminación aún no disponibles.</p>':`<div class="detail-actions">${btn("delete-event",icon("trash2")+" Eliminar","","danger-btn")}${btn("edit-event",icon("pencil")+" Editar evento","","primary")}</div>`}`
+ return `${state.conflictContext?btn("back-conflicts",icon("arrow-left")+" Coincidencias","","quiet-btn small","Volver a coincidencias"):""}<div class="detail-title"><div><span class="eyebrow">${esc(getCal(e.calendarId).name)}</span><h2>${esc(e.title)}</h2></div><span class="detail-icon" style="${colorStyle(e)}">${icon(eIcon(e))}</span></div>${conflicts.length?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(e.startDate)}" data-to="${esc(e.endDate)}" data-scope="all" data-occ="${esc(e.occurrenceId)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>Coincide con ${esc(conflicts.map(other=>other.title+" ("+timing(other)+")").join("; "))}.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:""}<div class="detail-rows">${info("calendar-days","Fecha",rangeText(e)+" "+date(e.startDate).getFullYear())}${info("clock","Horario",timing(e)+" · "+duration(e))}${info("map-pin","Ubicación",e.location)}${info("align-left","Descripción",e.description)}${info("bell","Recordatorios",e.reminders?.length?e.reminders.map(n=>n===1440?"1 día antes":n+" min antes").join(", "):"")}${info("repeat","Recurrencia",e.googleRecurringId?"Evento recurrente de Google":repeats[e.repeat])}${e.allDay?info("flag","Prioridad visual",{high:"Alta",normal:"Normal",low:"Baja"}[e.priority]||"Normal"):""}${e.link&&e.link!==e.googleLink?linkRow("Enlace",e.link):""}${e.googleLink?linkRow("Google Calendar",e.googleLink):""}${e.tags?.length?`<div class="detail-row">${icon("tags")}<div><small>Etiquetas</small><div class="chips">${e.tags.map(t=>`<span class="chip selected">${esc(t)}</span>`).join("")}</div></div></div>`:""}</div>${inGoogle()?'<p class="muted google-readonly-note">Evento de Google · edición y eliminación aún no disponibles.</p>':`<div class="detail-actions">${btn("delete-event",icon("trash2")+" Eliminar","","danger-btn")}${btn("edit-event",icon("pencil")+" Editar evento","","primary")}</div>`}`
 }
-function field(name,label,type="text",placeholder=""){return `<label class="form-field"><span>${esc(label)}</span><input type="${type}" data-field="${name}" value="${esc(state.draft[name]||"")}" placeholder="${esc(placeholder)}"></label>`}
+function field(name,label,type="text",placeholder=""){return `<label class="form-field"><span>${esc(label)}</span><input type="${type}" data-field="${name}" ${type==="text"?'spellcheck="true" autocorrect="on" autocapitalize="sentences"':type==="url"?'spellcheck="false" autocorrect="off" autocapitalize="off" inputmode="url"':""} value="${esc(state.draft[name]||"")}" placeholder="${esc(placeholder)}"></label>`}
 function formContent(){
  const d=state.draft,c=getCal(d.calendarId);let tags=[...new Set([...data.tags,...(d.tags||[])])];
  return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body"><div class="inline-error form-error" role="alert" ${state.error?"":"hidden"}>${esc(state.error)}</div>
- <div ${state.googleSaving||state.googleAttempt?"inert":""} class="form-fields"><div class="form-group title-group"><div class="title-input"><input data-field="title" value="${esc(d.title)}" placeholder="Nombre del evento" aria-label="Nombre del evento"><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
+ <div ${state.googleSaving||state.googleAttempt?"inert":""} class="form-fields"><div class="form-group title-group"><div class="title-input"><textarea data-field="title" spellcheck="true" autocorrect="on" autocapitalize="sentences" rows="1" placeholder="Nombre del evento" aria-label="Nombre del evento">${esc(d.title)}</textarea><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
  <div class="form-group"><label class="form-field">Calendario<select data-field="calendarId">${writableCalendars().map(c=>option(c.id,c.name,d.calendarId)).join("")}</select></label><label class="pref-field"><strong>Todo el día</strong><input class="toggle" type="checkbox" data-field="allDay" ${d.allDay?"checked":""}></label><div class="two-cols">${field("startDate","Inicio","date")}${field("endDate","Fin","date")}${!d.allDay?field("startTime","Hora de inicio","time")+field("endTime","Hora de fin","time"):""}</div>${d.allDay?`<div class="priority-block"><strong>Prioridad visual</strong><div class="segments">${[["high","Alta"],["normal","Normal"],["low","Baja"]].map(([v,n])=>`<button class="${d.priority===v?"active":""}" data-action="priority" data-value="${v}">${n}</button>`).join("")}</div></div>`:""}</div>
- <div class="form-group">${field("location","Ubicación","text","Añadir ubicación")}<label class="form-field">Descripción<textarea data-field="description" placeholder="Añadir descripción" rows="3">${esc(d.description)}</textarea></label></div>
+ <div class="form-group">${field("location","Ubicación","text","Añadir ubicación")}<label class="form-field">Descripción<textarea data-field="description" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Añadir descripción" rows="3">${esc(d.description)}</textarea></label></div>
  <div class="form-group"><div class="section-heading compact-heading"><strong>${icon("tags")} Etiquetas</strong><small>${d.tags?.length||0} seleccionadas</small></div><div class="chips">${tags.map(t=>`<button class="chip ${d.tags?.includes(t)?"selected":""}" data-action="toggle-tag" data-tag="${esc(t)}">${d.tags?.includes(t)?icon("check"):""}${esc(t)}</button>`).join("")}<button class="chip add-chip" data-action="new-tag">${icon("plus")} Añadir etiqueta</button></div><div class="divider"></div><small>Etiquetas seleccionadas</small><div class="chips">${d.tags?.length?d.tags.map(t=>`<button class="chip selected remove-chip" data-action="toggle-tag" data-tag="${esc(t)}">${esc(t)}${icon("x")}</button>`).join(""):'<span class="muted">Ninguna etiqueta seleccionada.</span>'}</div></div>
  <button class="more-options" data-action="form-more">${icon("sliders-horizontal")} Más opciones ${icon(state.formMore?"chevron-up":"chevron-down")}</button>
  ${state.formMore?`<div class="form-group"><label class="form-field">Repetir<select data-field="repeat">${[["none","No repetir"],["daily","Cada día"],["weekly","Cada semana"],["monthly","Cada mes"],["yearly","Cada año"]].map(([v,n])=>option(v,n,d.repeat)).join("")}</select></label>${d.repeat!=="none"?field("until","Repetir hasta (opcional)","date"):""}<div class="section-heading compact-heading"><strong>Recordatorios</strong>${btn("add-reminder",icon("plus"),"","icon-button","Añadir recordatorio")}</div>${(d.reminders||[]).map((n,i)=>`<div class="reminder-row"><select aria-label="Recordatorio ${i+1}" data-reminder="${i}">${[5,10,15,30,60,120,1440,2880].map(v=>option(String(v),v>=1440?v/1440+" día(s) antes":v+" min antes",String(n))).join("")}</select>${btn("remove-reminder",icon("x"),'data-index="'+i+'"',"icon-button","Eliminar recordatorio")}</div>`).join("")}${field("link","Enlace","url","https://...")}</div>`:""}</div></div>`
@@ -417,7 +416,7 @@ function subContent(){
  if(s.type==="icons"){
   body=modalHeader("Elegir icono","close-sub")+`<div class="sheet-body"><div class="icon-grid">${ICON_CATALOG.map(i=>`<button class="icon-choice ${(s.cal?getCal(s.cal).icon:state.draft?.icon)===i?"selected":""}" data-action="choose-icon" data-icon="${i}" aria-label="${i}">${icon(i)}</button>`).join("")}</div></div>`;
  }else if(s.type==="tag"){
-  body=modalHeader(s.manage?"Etiqueta reutilizable":"Nueva etiqueta","close-sub")+`<div class="sheet-body"><label class="form-field">Nombre<input id="new-tag-input" data-tag-input value="${esc(state.tagInput)}" maxlength="40" placeholder="Nombre de la etiqueta"></label>${s.manage?"":`<label class="radio-label"><input type="radio" name="tag-mode" value="once" ${state.tagMode==="once"?"checked":""}> <span><strong>Solo en este evento</strong><small>No se añadirá al catálogo.</small></span></label><label class="radio-label"><input type="radio" name="tag-mode" value="permanent" ${state.tagMode==="permanent"?"checked":""}> <span><strong>Guardar en mis etiquetas</strong><small>Disponible para otros eventos.</small></span></label>`}<button class="primary full" data-action="add-tag-confirm">Añadir etiqueta</button></div>`;
+  body=modalHeader(s.manage?"Etiqueta reutilizable":"Nueva etiqueta","close-sub")+`<div class="sheet-body"><label class="form-field">Nombre<input id="new-tag-input" spellcheck="true" autocorrect="on" autocapitalize="sentences" data-tag-input value="${esc(state.tagInput)}" maxlength="40" placeholder="Nombre de la etiqueta"></label>${s.manage?"":`<label class="radio-label"><input type="radio" name="tag-mode" value="once" ${state.tagMode==="once"?"checked":""}> <span><strong>Solo en este evento</strong><small>No se añadirá al catálogo.</small></span></label><label class="radio-label"><input type="radio" name="tag-mode" value="permanent" ${state.tagMode==="permanent"?"checked":""}> <span><strong>Guardar en mis etiquetas</strong><small>Disponible para otros eventos.</small></span></label>`}<button class="primary full" data-action="add-tag-confirm">Añadir etiqueta</button></div>`;
  }else if(s.type==="scope"){
   body=modalHeader(s.operation==="delete"?"Eliminar evento recurrente":"Editar evento recurrente","close-sub")+`<div class="sheet-body"><p>¿Qué ocurrencias quieres ${s.operation==="delete"?"eliminar":"modificar"}?</p>${[["one","Únicamente este evento"],["future","Este evento y los siguientes"],["all","Toda la serie de eventos"]].map(([v,n])=>`<button class="scope-option" data-action="scope" data-value="${v}">${n}${icon("chevron-right")}</button>`).join("")}</div>`;
  }else if(s.type==="conflict"){
@@ -475,18 +474,42 @@ function patchOpenForm(html,sub){
  }else oldSub?.remove();
  return true;
 }
+function datePickerContent(){
+ const current=date(state.day),year=state.pickerYear||current.getFullYear(),month=current.getMonth()+1;
+ const minYear=Math.max(1000,Math.min(1900,year-25)),maxYear=Math.min(9999,Math.max(2100,year+25));
+ const years=Array.from({length:maxYear-minYear+1},(_,i)=>{const y=minYear+i;return btn("picker-year",String(y),`data-value="${y}" aria-pressed="${y===year}"`,"picker-year "+(y===year?"selected":""),`Año ${y}`) }).join("");
+ const months=Array.from({length:12},(_,i)=>{const n=i+1,name=cap(fmt(year+"-"+String(n).padStart(2,"0")+"-01",{month:"long"}));return btn("picker-month",esc(name),`data-value="${n}"`,"picker-date "+(n===month?"selected":""),`${name} de ${year}`)}).join("");
+ return `${modalHeader("Ir a mes y año")}<div class="month-year-picker"><div class="picker-year-column"><span class="picker-label">Año</span><div class="picker-years" role="group" aria-label="Seleccionar año" tabindex="0">${years}</div></div><div class="picker-month-column"><span class="picker-label">Mes</span><div class="picker-months" role="group" aria-label="Seleccionar mes">${months}</div></div></div>`;
+}
+function centerPickerYear(){
+ const list=overlays.querySelector?.(".picker-years"),selected=list?.querySelector(".picker-year.selected");
+ if(selected)list.scrollTop=selected.offsetTop-(list.clientHeight-selected.offsetHeight)/2;
+}
+function updatePickerYear(){
+ const sheet=overlays.querySelector?.(".date-sheet");
+ if(sheet&&document.createElement){
+  const template=document.createElement("template");
+  template.innerHTML='<section>'+datePickerContent()+'</section>';
+  const next=template.content.firstElementChild;
+  // Keep the existing sheet, focus and scroll container mounted when switching year.
+  for(let i=0;i<next.childNodes.length;i++)patchFormNode(sheet.childNodes[i],next.childNodes[i]);
+  centerPickerYear();
+ }else renderOverlays();
+}
 function renderOverlays(){
  let html="";if(state.modal==="form")html=`<section class="form-screen" role="dialog" aria-modal="true">${formContent()}</section>`;
  else if(state.modal==="details"){const ev=getOcc(state.detailId);html=`<div class="overlay-backdrop"><section class="sheet details-sheet" role="dialog" aria-modal="true"><div class="grabber"></div>${btn("close",icon("x"),"","sheet-close icon-button","Cerrar")}${detailContent(ev)}</section></div>`}
  else if(state.modal==="conflicts")html=`<div class="overlay-backdrop"><section class="sheet conflicts-sheet" role="dialog" aria-modal="true" aria-label="Coincidencias de horario">${conflictsContent()}</section></div>`;
  else if(state.modal==="filters")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${filtersContent()}</section></div>`;
- else if(state.modal==="date")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${modalHeader("Elegir fecha")}<div class="sheet-body"><label class="form-field">Fecha<input id="jump-date" type="date" value="${state.day}"></label><button class="primary full" data-action="jump-date">Ir a fecha</button></div></section></div>`;
+ else if(state.modal==="date")html=`<div class="overlay-backdrop"><section class="sheet date-sheet" role="dialog" aria-modal="true" aria-label="Ir a mes y año">${datePickerContent()}</section></div>`;
  else if(state.modal==="google")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${modalHeader("Conectar Google Calendar")}${googlePanel()}</section></div>`;
  const sub=subContent();
  if(!(state.modal==="form"&&patchOpenForm(html,sub)))overlays.innerHTML=html+sub;
+ if(state.modal==="date")centerPickerYear();
  root.inert=!!(state.modal||state.sub);
  const form=overlays.querySelector?.(".form-screen");if(form)form.inert=!!state.sub;
  document.body.classList.toggle("modal-open",!!(state.modal||state.sub));
+ if(window.visualViewport)queueKeyboardLayout();
 }
 function preserveForm(fn){const f=document.querySelector(".form-body");let pos=f?.scrollTop||0;fn();renderOverlays();const newF=document.querySelector(".form-body");if(newF&&newF.scrollTop!==pos)newF.scrollTop=pos;}
 function showFormError(){
@@ -501,7 +524,7 @@ function captureDraftText(){
  }
 }
 function closeModal(){state.modal=null;state.conflictContext=null;state.sub=null;state.error="";renderOverlays()}
-function cleanDraft(d){const e=clone(d);delete e.sourceId;delete e.occurrenceId;delete e.occurrenceKey;delete e.minuteStart;delete e.minuteEnd;delete e.lane;delete e.laneCount;delete e.overlap;e.title=e.title.trim();e.tags=[...new Set(e.tags||[])];e.reminders=[...new Set(e.reminders||[])];if(e.repeat==="none")e.until="";return e}
+function cleanDraft(d){const e=clone(d);delete e.sourceId;delete e.occurrenceId;delete e.occurrenceKey;delete e.minuteStart;delete e.minuteEnd;delete e.lane;delete e.laneCount;delete e.overlap;e.title=e.title.replace(/\s*\n\s*/g," ").trim();e.tags=[...new Set(e.tags||[])];e.reminders=[...new Set(e.reminders||[])];if(e.repeat==="none")e.until="";return e}
 function saveDraft(allowConflict=false){
  if(state.googleSaving)return;
  captureDraftText();
@@ -594,7 +617,7 @@ function addTag(){
  if(!state.draft.tags.includes(name))state.draft.tags.push(name);
  preserveForm(()=>{state.sub=null;state.tagInput=""})
 }
-function movePeriod(n){if(state.view==="month")state.day=addMonths(state.day,n);else if(state.view==="week")state.day=addDays(state.day,n*7);else state.day=addDays(state.day,n);state.selected=null;render({reset:state.view!=="month",preserveTimeline:false})}
+function movePeriod(n){if(state.view==="month")state.day=addMonths(state.day,n);else if(state.view==="week")state.day=addDays(state.day,n*7);else state.day=addDays(state.day,n);state.selected=null;render({reset:state.view==="week",preserveTimeline:false,keepHour:state.view!=="month"})}
 function changeTab(tab){const animate=state.tab!==tab||state.settings!==null;if(state.tab==="search")saveRecent();state.tab=tab;state.settings=null;state.selected=null;if(tab==="search"&&!data.prefs.rememberSearchFilters){state.searchPeriod="all";state.searchCalendar="all";state.searchTag=""}render({reset:true,preserveTimeline:false,animate})}
 document.addEventListener("click",ev=>{
  const b=ev.target.closest("[data-action]");if(!b){
@@ -620,13 +643,17 @@ document.addEventListener("click",ev=>{
  case "view":if(state.view!==b.dataset.view){state.view=b.dataset.view;state.selected=null;render({reset:true,preserveTimeline:false,animate:true})}break;
  case "previous":movePeriod(-1);break;case "next":movePeriod(1);break;
  case "today":state.day=today();state.agendaPeriod="upcoming";state.agendaDays=60;state.selected=null;render({reset:true,preserveTimeline:false});break;
- case "pick-date":state.modal="date";renderOverlays();break;
- case "jump-date":{const ds=document.querySelector("#jump-date").value;if(ds){state.day=ds;state.modal=null;state.selected=null;render({preserveTimeline:false})}break;}
+ case "pick-year":case "pick-date":state.pickerYear=date(state.day).getFullYear();state.modal="date";renderOverlays();break;
+ case "picker-year":if(state.modal==="date"&&Number.isInteger(Number(v))&&Number(v)>=1000&&Number(v)<=9999){state.pickerYear=Number(v);updatePickerYear();}break;
+ case "picker-month":if(state.modal==="date"&&Number.isInteger(Number(v))&&Number(v)>=1&&Number(v)<=12){
+  const current=date(state.day),year=state.pickerYear||current.getFullYear();
+  state.day=addMonths(state.day,(year-current.getFullYear())*12+Number(v)-1-current.getMonth());
+  state.modal=null;state.selected=null;render({preserveTimeline:false,keepHour:true});
+ }break;
  case "choose-day":state.day=b.dataset.day;render();break;
  case "week-day":state.day=b.dataset.day;state.selected=null;render();break;
- case "select-week":state.selected=b.dataset.occ;render();break;
  case "new":startForm(null,state.day);break;
- case "details":if(state.tab==="search")saveRecent();state.conflictContext=null;state.detailId=b.dataset.occ;state.modal="details";renderOverlays();break;
+ case "details":if(state.tab==="search")saveRecent();state.conflictContext=null;state.detailId=b.dataset.occ;state.modal="details";if(state.tab==="calendar"&&state.view==="week"&&b.dataset.day&&b.dataset.day!==state.day){state.day=b.dataset.day;render();}else renderOverlays();break;
  case "open-conflicts":state.conflictContext={from:b.dataset.from,to:b.dataset.to,scope:b.dataset.scope||"visible",occ:b.dataset.occ||null};state.modal="conflicts";renderOverlays();break;
  case "conflict-details":state.detailId=b.dataset.occ;state.modal="details";renderOverlays();break;
  case "back-conflicts":if(state.conflictContext){state.modal="conflicts";renderOverlays()}break;
@@ -650,7 +677,7 @@ document.addEventListener("click",ev=>{
  case "manage-tag-add":state.tagInput="";state.sub={type:"tag",manage:true};renderOverlays();break;
  case "manage-tag-edit":state.tagInput=b.dataset.tag;state.sub={type:"tag",manage:true,old:b.dataset.tag};renderOverlays();break;
  case "manage-tag-delete":{let n=b.dataset.tag;state.sub={type:"confirm",title:"Eliminar etiqueta del catálogo",text:"Los eventos que ya utilizan esta etiqueta la conservarán.",button:"Eliminar",danger:true,callback:()=>{data.tags=data.tags.filter(t=>t!==n);persist();render()}};renderOverlays();break;}
- case "add-reminder":if(inGoogle()&&state.draft.reminders.length>=5){notify("Google admite hasta cinco recordatorios.");break}preserveForm(()=>state.draft.reminders=[...(state.draft.reminders||[]),30]);break;
+ case "add-reminder":if(inGoogle()&&state.draft.reminders.length>=5){notify("Google admite hasta cinco recordatorios.");break}preserveForm(()=>{const next=[30,10,60,15,120,5,1440,2880].find(n=>!state.draft.reminders.includes(n));if(next!==undefined)state.draft.reminders=[...state.draft.reminders,next]});break;
  case "remove-reminder":preserveForm(()=>state.draft.reminders.splice(Number(b.dataset.index),1));break;
  case "filters":state.modal="filters";renderOverlays();break;
  case "filter-tag":state.filterTags=toggleArray(state.filterTags,b.dataset.tag);render();break;
@@ -719,6 +746,25 @@ document.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&e.target.id==="new-tag-input"){e.preventDefault();addTag()}
  if(e.key==="Escape"&&!state.googleSaving){if(state.sub){state.sub=null;renderOverlays()}else if(state.modal==="form"){document.querySelector('[data-action="cancel-form"]')?.click()}else if(state.modal)closeModal()}
 });
+let keyboardFrame=0;
+function keepActiveFieldVisible(){
+ const vv=window.visualViewport;
+ if(!vv||!document.documentElement.style)return;
+ document.documentElement.style.setProperty("--visible-height",vv.height+"px");
+ document.documentElement.style.setProperty("--visible-top",vv.offsetTop+"px");
+ const el=document.activeElement;
+ if(!el?.matches?.("input:not([type=checkbox]):not([type=radio]),textarea"))return;
+ const container=el.closest(".form-body,.sheet");
+ if(!container)return;
+ const r=el.getBoundingClientRect(),c=container.getBoundingClientRect(),bottom=Math.min(c.bottom,vv.offsetTop+vv.height)-18,top=Math.max(c.top,vv.offsetTop)+12;
+ if(r.bottom>bottom)container.scrollTop+=Math.ceil(r.bottom-bottom);
+ else if(r.top<top)container.scrollTop-=Math.ceil(top-r.top);
+}
+function queueKeyboardLayout(){
+ if(typeof requestAnimationFrame!=="function")return;
+ cancelAnimationFrame(keyboardFrame);keyboardFrame=requestAnimationFrame(keepActiveFieldVisible);
+}
+if(window.visualViewport){window.visualViewport.addEventListener("resize",queueKeyboardLayout);window.visualViewport.addEventListener("scroll",queueKeyboardLayout);window.addEventListener("resize",queueKeyboardLayout);document.addEventListener("focusin",queueKeyboardLayout);document.addEventListener("focusout",queueKeyboardLayout);queueKeyboardLayout();}
 let touch=null;
 document.addEventListener("touchstart",e=>{touch=null;if(e.touches.length===1&&state.tab==="calendar"&&!state.modal&&e.target.closest("#calendar-view"))touch={x:e.touches[0].clientX,y:e.touches[0].clientY}}, {passive:true});
 document.addEventListener("touchcancel",()=>{touch=null},{passive:true});

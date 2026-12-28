@@ -18,6 +18,20 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  await import("../app.js");
  assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
+ // Header is only for month/year navigation. Leap-day clamp and cancellation.
+ click("choose-day",{day:"2024-01-31"});click("pick-year");
+ assert.match(overlays.innerHTML,/Ir a mes y año/);
+ assert.equal((overlays.innerHTML.match(/data-action="picker-month"/g)||[]).length,12);
+ assert.doesNotMatch(overlays.innerHTML,/picker-day|type="date"/);
+ click("picker-year",{value:"2025"});
+ assert.match(overlays.innerHTML,/data-value="2025" aria-pressed="true"/);
+ click("picker-month",{value:"2"});
+ assert.match(root.innerHTML,/data-day="2025-02-28"[^>]*aria-pressed="true"/);
+ click("pick-date");click("picker-year",{value:"2024"});click("close");
+ assert.match(root.innerHTML,/data-day="2025-02-28"[^>]*aria-pressed="true"/);
+ click("pick-date");click("picker-year",{value:"2024"});click("picker-month",{value:"1"});
+ click("choose-day",{day:"2024-01-31"});click("pick-date");click("picker-month",{value:"2"});
+ assert.match(root.innerHTML,/data-day="2024-02-29"[^>]*aria-pressed="true"/);
  const coincidentDay=state().events.find(e=>e.id==="demo-6").startDate;
  click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);assert.match(root.innerHTML,/data-action="open-conflicts"/);
  click("open-conflicts",{from:coincidentDay,to:coincidentDay});assert.match(overlays.innerHTML,/Horario compartido/);assert.match(overlays.innerHTML,/11:00 – 12:00/);assert.match(overlays.innerHTML,/Revisión de materiales/);assert.match(overlays.innerHTML,/Preparar extraordinario/);
@@ -27,7 +41,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  assert.equal(overlapBlocks.length,2);
  for(const block of overlapBlocks){assert.match(block[1],/<svg/);assert.doesNotMatch(block[1],/<strong|overlap-indicator/);assert.match(block[0],/aria-label="[^"]+Coincidencia de horario/);}
  assert.match(root.innerHTML,/<button class="timeline-event week-event[^>]+>\s*<strong>Seminario de investigación<\/strong>/);
- click("select-week",{occ:"demo-7@"+coincidentDay});assert.match(root.innerHTML,/class="event-card [^"]+"[^>]*>[^]*?<strong>Preparar extraordinario<\/strong>/);
+ assert.match(root.innerHTML,/week-screen/);assert.doesNotMatch(root.innerHTML,/class="event-card /);click("details",{occ:"demo-7@"+coincidentDay,day:coincidentDay});assert.match(overlays.innerHTML,/Preparar extraordinario/);click("close");
  click("view",{view:"day"});assert.match(root.innerHTML,/timeline-grid daily/);assert.match(root.innerHTML,/timeline-conflict/);
  click("details",{occ:"demo-6@"+coincidentDay});assert.match(overlays.innerHTML,/Coincide con Preparar extraordinario/);click("close");
  click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);assert.match(root.innerHTML,/screen-arrive/);change({actionChange:"agenda-period"},"week");assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/Horario coincidente/);
