@@ -88,3 +88,7 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 .conflict-event .event-icon .icon{width:23px;height:23px}
 .conflict-event>.conflict-event-arrow{width:14px;height:14px;color:var(--sub)}
 .motion-settings{gap:9px}
+
+/* Overlapping weekly blocks have only their event icon; the full accessible name and selection stay intact. */
+.week-event.overlap.overlap-icon-only{padding:1px;gap:0;justify-content:center;align-items:center}
+.week-event.overlap-icon-only>.icon{width:100%;height:100%;max-width:20px;max-height:20px;flex:0 1 auto;color:var(--text);stroke-width:1.8}

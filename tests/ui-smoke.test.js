@@ -23,6 +23,11 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("open-conflicts",{from:coincidentDay,to:coincidentDay});assert.match(overlays.innerHTML,/Horario compartido/);assert.match(overlays.innerHTML,/11:00 – 12:00/);assert.match(overlays.innerHTML,/Revisión de materiales/);assert.match(overlays.innerHTML,/Preparar extraordinario/);
  click("conflict-details",{occ:"demo-6@"+coincidentDay});assert.match(overlays.innerHTML,/Volver a coincidencias/);click("back-conflicts");assert.match(overlays.innerHTML,/Horario compartido/);click("close");assert.doesNotMatch(root.innerHTML,/screen-arrive/);
  click("view",{view:"week"});assert.match(root.innerHTML,/timeline-grid weekly/);assert.match(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/2 eventos coinciden esta semana/);
+ const overlapBlocks=[...root.innerHTML.matchAll(/<button class="timeline-event week-event overlap overlap-icon-only[^"]*"[^>]*>([\s\S]*?)<\/button>/g)];
+ assert.equal(overlapBlocks.length,2);
+ for(const block of overlapBlocks){assert.match(block[1],/<svg/);assert.doesNotMatch(block[1],/<strong|overlap-indicator/);assert.match(block[0],/aria-label="[^"]+Coincidencia de horario/);}
+ assert.match(root.innerHTML,/<button class="timeline-event week-event[^>]+>\s*<strong>Seminario de investigación<\/strong>/);
+ click("select-week",{occ:"demo-7@"+coincidentDay});assert.match(root.innerHTML,/class="event-card [^"]+"[^>]*>[^]*?<strong>Preparar extraordinario<\/strong>/);
  click("view",{view:"day"});assert.match(root.innerHTML,/timeline-grid daily/);assert.match(root.innerHTML,/timeline-conflict/);
  click("details",{occ:"demo-6@"+coincidentDay});assert.match(overlays.innerHTML,/Coincide con Preparar extraordinario/);click("close");
  click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);assert.match(root.innerHTML,/screen-arrive/);change({actionChange:"agenda-period"},"week");assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/Horario coincidente/);
