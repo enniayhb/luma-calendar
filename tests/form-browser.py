@@ -15,7 +15,12 @@ with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),headless=True,args=['--no-sandbox'])
  page=browser.new_page(viewport={'width':393,'height':830},is_mobile=True,has_touch=True,device_scale_factor=2)
  page.on('pageerror',lambda e:print("PAGE ERROR",e))
- page.add_init_script("""window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{LumaGoogle:{authorize:async()=>({accessToken:'mock',canWrite:true,expiresIn:2700})}}};
+ page.add_init_script("""window.authCalls=0;window.restoreCalls=0;
+ window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{LumaGoogle:{
+ authorize:async()=>{window.authCalls++;sessionStorage.setItem('mockRemembered','yes');return {accessToken:'mock',canWrite:true,expiresIn:2700}},
+ restore:async()=>{window.restoreCalls++;return sessionStorage.getItem('mockRemembered')?{accessToken:'renewed',canWrite:true,expiresIn:2700}:{needsAuthorization:true}},
+ forget:async()=>sessionStorage.removeItem('mockRemembered')
+ }}};
  const original=window.fetch;window.savedEvents=[];window.postCount=0;
  window.fetch=async (url,ops={})=>{
  const u=new URL(url,location.href);if(u.hostname!=='www.googleapis.com')return original(url,ops);
@@ -24,6 +29,9 @@ with sync_playwright() as p:
  return new Response(JSON.stringify({items:window.savedEvents}));
  };""")
  page.goto(url)
+ assert page.locator('#luma-splash').count()==1
+ assert page.get_by_text('ANNIE',exact=True).is_visible()
+ page.locator('#luma-splash').wait_for(state='detached')
  page.locator('[data-action="start-demo"]').click()
  # Week fits a mobile screen; only the time grid scrolls. Event opens a sheet.
  page.locator('[data-action="view"][data-view="week"]').click()
@@ -52,9 +60,25 @@ with sync_playwright() as p:
  assert page.locator('.picker-year.selected').inner_text()==str(current_year+1)
  assert page.evaluate("window.pickerSheet===document.querySelector('.date-sheet')")
  page.locator('.picker-months [data-value="2"]').click()
+ assert sheet.count()==1
+ assert page.locator('.picker-day-grid button').count() in (28,29)
+ chosen=f'{current_year+1}-02-15'
+ page.locator(f'.picker-day[data-day="{chosen}"]').click()
  assert sheet.count()==0
  assert str(current_year+1) in page.locator('.page-header .eyebrow').inner_text()
+ assert page.locator(f'[data-action="week-day"][data-day="{chosen}"]').count()==1
+ page.locator('[data-action="view"][data-view="day"]').click()
+ page.locator('[data-action="pick-date"]').click()
+ page.locator('.picker-years [data-value="2028"]').click()
+ page.locator('.picker-months [data-value="2"]').click()
+ assert page.locator('.picker-day-grid button').count()==29
+ page.locator('.picker-day[data-day="2028-02-29"]').click()
+ assert '29' in page.locator('.title-button').inner_text()
  page.locator('[data-action="view"][data-view="month"]').click()
+ page.locator('[data-action="pick-date"]').click()
+ assert page.locator('.picker-day-grid').count()==0
+ page.locator('.picker-months [data-value="3"]').click()
+ assert page.locator('.date-sheet').count()==0
  page.locator('[data-action="today"]').click()
 
  page.locator('[data-action="tab"][data-tab="settings"]').click()
@@ -103,6 +127,18 @@ with sync_playwright() as p:
  page.locator('[data-action="save-event"]').click()
  page.get_by_text('Evento guardado en Google Calendar.').wait_for()
  assert page.evaluate("postCount===1 && savedEvents[0].summary==='Evento de prueba simulado' && savedEvents[0].description==='Descripción en composición' && JSON.parse(savedEvents[0].extendedProperties.private.lumaTags).length===3 && savedEvents[0].extendedProperties.private.lumaIcon==='coffee'")
+ # Cold reload uses native silent restore, not interactive authorization.
+ page.reload()
+ page.locator('#luma-splash').wait_for(state='detached')
+ page.get_by_text('Conectado · creación activa').wait_for()
+ assert page.evaluate("authCalls===0 && restoreCalls===1 && !localStorage.getItem('luma-demo-v1').includes('renewed')")
+ assert page.get_by_text('ANNIE',exact=True).count()==0
+ page.locator('[data-action="tab"][data-tab="settings"]').click()
+ page.locator('[data-action="setting"][data-setting="google"]').click()
+ page.locator('[data-action="google-disconnect"]').click()
+ page.reload()
+ page.locator('#luma-splash').wait_for(state='detached')
+ assert page.evaluate("authCalls===0 && restoreCalls===0 && !sessionStorage.getItem('mockRemembered')")
  print('PASS: Chromium móvil: formulario y controles estables, sin animación; teclado/composición, etiquetas, iconos, recurrencia y guardado simulado.')
  browser.close()
 server.shutdown()

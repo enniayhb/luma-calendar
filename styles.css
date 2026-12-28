@@ -172,3 +172,39 @@ input,textarea { -webkit-user-select:text;user-select:text; }
 html:has(.week-screen),body:has(.week-screen){height:100dvh;min-height:0;overflow:hidden}
 :root:not([data-motion=reduced]) .week-screen.screen-arrive{animation-name:week-screen-arrive}
 @keyframes week-screen-arrive{from{opacity:.65}to{opacity:1}}
+
+/* The full date selector is deliberately limited to weekly and daily views. */
+.picker-exact .picker-years,.picker-exact .picker-months{height:182px}
+.picker-exact .picker-months{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,1fr);gap:5px}
+.picker-exact .picker-date{font-size:.76rem;min-height:40px;padding:3px}
+.picker-exact .picker-year{min-height:42px}
+.picker-day-section{margin-top:16px;display:flex;flex-direction:column;gap:7px}
+.picker-day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.picker-weekday{font-size:.73rem;font-weight:700;color:var(--muted);padding:3px 0 4px}
+.picker-day{min-height:40px;border-radius:13px;font-size:.85rem;font-weight:700;background:var(--surface);border:1px solid var(--line)}
+.picker-day.selected{background:var(--accent-strong);color:var(--surface);border-color:transparent}
+@media(max-width:355px){.picker-exact .picker-date{font-size:.68rem}.picker-day-grid{gap:3px}}
+/* Cold-start only; no artificial delay waiting for the network. */
+#luma-splash{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:radial-gradient(ellipse at 15% 18%,#e9bccb55,transparent 54%),radial-gradient(ellipse at 90% 75%,#b9cbb660,transparent 55%),radial-gradient(ellipse at 70% 10%,#bed5e844,transparent 48%),var(--bg,#f7f5f1);animation:luma-splash-out .28s .57s ease-in-out both}
+.splash-brand{display:flex;flex-direction:column;align-items:center;gap:13px;animation:luma-splash-in .55s cubic-bezier(.2,.65,.3,1) both}
+.splash-brand img{width:106px;height:106px;border-radius:28px}
+.splash-wordmark{font-size:2.85rem;font-weight:700;line-height:1.05;letter-spacing:-.09em}
+.splash-wordmark span{color:var(--accent-strong,#806c90)}
+.splash-dots{display:flex;gap:7px;margin-top:5px}
+.splash-dots i{width:9px;height:9px;border-radius:50%;background:#e9bccb;animation:luma-dot .6s both}
+.splash-dots i:nth-child(2){background:#b9cbb6;animation-delay:.08s}
+.splash-dots i:nth-child(3){background:#bed5e8;animation-delay:.16s}
+@keyframes luma-splash-in{from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes luma-splash-out{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
+@keyframes luma-dot{0%{opacity:.4;transform:scale(.75)}55%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:none}}
+:root[data-motion=reduced] #luma-splash,:root[data-motion=reduced] .splash-brand,:root[data-motion=reduced] .splash-dots i{animation:none}
+@media(prefers-reduced-motion:reduce){#luma-splash,.splash-brand,.splash-dots i{animation:none}#luma-splash{visibility:hidden}}
+.welcome-inner{max-width:360px;gap:15px}
+.welcome-inner h1{font-size:2rem;line-height:1.18;letter-spacing:-.045em;text-align:center}
+.welcome-inner h1 span{color:var(--accent-strong)}
+.welcome-intro{font-size:.93rem;line-height:1.65;color:var(--sub);max-width:320px}
+.welcome-note{background:var(--surface);border:1px solid var(--line);border-radius:20px;text-align:left;padding:16px 17px;line-height:1.6;width:100%;font-size:.86rem;color:var(--sub)}
+.welcome-note span{display:block;margin-top:9px;color:var(--text)}
+.welcome-note strong{color:var(--accent-strong)}
+.welcome-actions{margin-top:6px}
+.welcome .brand-icon{width:100px;height:100px;box-shadow:none}

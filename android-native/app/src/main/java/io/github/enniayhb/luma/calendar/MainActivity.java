@@ -4,6 +4,7 @@ import android.accounts.Account;
 import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import androidx.core.graphics.Insets;
@@ -20,6 +21,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.JSObject;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
@@ -28,6 +30,10 @@ import java.util.List;
 
 public class MainActivity extends BridgeActivity {
     private PluginCall pendingAuthorization;
+    private Account pendingAccount;
+    private boolean silentAuthorization;
+    private static final String SESSION_PREFS = "luma_google_session";
+    private SharedPreferences sessionPrefs() { return getSharedPreferences(SESSION_PREFS, MODE_PRIVATE); }
     private static final List<Scope> SCOPES = Arrays.asList(
         new Scope("https://www.googleapis.com/auth/calendar.calendarlist.readonly"),
         new Scope("https://www.googleapis.com/auth/calendar.events.readonly")
@@ -77,6 +83,8 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         pendingAuthorization = call;
+        silentAuthorization = false;
+        pendingAccount = null;
         try {
             accountPicker.launch(AccountManager.newChooseAccountIntent(null, null,
                 new String[]{"com.google"}, null, null, null, null));
@@ -98,22 +106,70 @@ public class MainActivity extends BridgeActivity {
             fail("Selecciona una cuenta de Google válida.");
             return;
         }
+        pendingAccount = new Account(name, type);
+        requestGoogleAuthorization(Boolean.TRUE.equals(pendingAuthorization.getBoolean("write", false)));
+    }
+
+    // Restore only the account explicitly chosen on this device. Never launch UI
+    // from a background request, or persist the access token ourselves.
+    void restoreGoogleAuthorization(PluginCall call) {
+        if (pendingAuthorization != null) { call.reject("Ya se está autorizando una cuenta."); return; }
+        String name = sessionPrefs().getString("account", null);
+        if (name == null || name.isEmpty()) { needsAuthorization(call); return; }
+        pendingAuthorization = call;
+        silentAuthorization = true;
+        pendingAccount = new Account(name, "com.google");
+        String rejectedToken = call.getString("rejectedToken");
+        if (rejectedToken != null && !rejectedToken.isEmpty()) {
+            Identity.getAuthorizationClient(this).clearToken(new ClearTokenRequest.Builder().setToken(rejectedToken).build())
+                .addOnCompleteListener(this, task -> {
+                    if (pendingAuthorization != call) return;
+                    if (!task.isSuccessful()) { fail("No se pudo renovar la sesión de Google."); return; }
+                    requestGoogleAuthorization(sessionPrefs().getBoolean("write", false));
+                });
+        } else requestGoogleAuthorization(sessionPrefs().getBoolean("write", false));
+    }
+
+    void forgetGoogleAuthorization(PluginCall call) {
+        sessionPrefs().edit().clear().apply();
+        if (pendingAuthorization != null) {
+            PluginCall old = pendingAuthorization;
+            pendingAuthorization = null;
+            pendingAccount = null;
+            needsAuthorization(old);
+        }
+        call.resolve();
+    }
+
+    private void needsAuthorization(PluginCall call) {
+        JSObject response = new JSObject();
+        response.put("needsAuthorization", true);
+        call.resolve(response);
+    }
+
+    private void requestGoogleAuthorization(boolean write) {
+        PluginCall active = pendingAuthorization;
+        if (active == null || pendingAccount == null) return;
         AuthorizationRequest request = AuthorizationRequest.builder()
-            .setAccount(new Account(name, type))
-            .setRequestedScopes(Boolean.TRUE.equals(pendingAuthorization.getBoolean("write", false)) ? WRITE_SCOPES : SCOPES)
+            .setAccount(pendingAccount)
+            .setRequestedScopes(write ? WRITE_SCOPES : SCOPES)
             .build();
         Identity.getAuthorizationClient(this).authorize(request)
             .addOnSuccessListener(this, resultAuth -> {
-                if (pendingAuthorization == null) return;
+                if (pendingAuthorization != active) return;
                 if (resultAuth.hasResolution()) {
+                    if (silentAuthorization) {
+                        pendingAuthorization = null;
+                        pendingAccount = null;
+                        needsAuthorization(active);
+                        return;
+                    }
                     try {
                         consentPicker.launch(new IntentSenderRequest.Builder(resultAuth.getPendingIntent().getIntentSender()).build());
-                    } catch (Exception e) {
-                        fail("No se pudo abrir el permiso de Google.");
-                    }
+                    } catch (Exception e) { fail("No se pudo abrir el permiso de Google."); }
                 } else complete(resultAuth);
             })
-            .addOnFailureListener(this, error -> fail(googleError(error)));
+            .addOnFailureListener(this, error -> { if (pendingAuthorization == active) fail(googleError(error)); });
     }
 
     private void onConsentResult(ActivityResult result) {
@@ -140,12 +196,17 @@ public class MainActivity extends BridgeActivity {
             fail("No se concedieron todos los permisos de lectura.");
             return;
         }
+        // Keep only account identity and actual permission mode in private native preferences.
+        if (pendingAccount != null) {
+            sessionPrefs().edit().putString("account", pendingAccount.name).putBoolean("write", canWrite).apply();
+        }
         JSObject response = new JSObject();
         response.put("accessToken", token);
         response.put("expiresIn", 2700);
         response.put("canWrite", canWrite);
         PluginCall call = pendingAuthorization;
         pendingAuthorization = null;
+        pendingAccount = null;
         call.resolve(response);
     }
 
@@ -161,6 +222,7 @@ public class MainActivity extends BridgeActivity {
         if (pendingAuthorization == null) return;
         PluginCall call = pendingAuthorization;
         pendingAuthorization = null;
+        pendingAccount = null;
         call.reject(message);
     }
 }

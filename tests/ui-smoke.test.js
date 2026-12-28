@@ -16,7 +16,7 @@ const change=(dataset,value,type="text",checked=false,name="")=>handlers.change(
 const input=(dataset,value,id="")=>handlers.input({target:{dataset,value,id,type:"text"}});
 test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences",async()=>{
  await import("../app.js");
- assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);
+ assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.match(root.innerHTML,/ANNIE/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
  // Header is only for month/year navigation. Leap-day clamp and cancellation.
  click("choose-day",{day:"2024-01-31"});click("pick-year");
@@ -228,4 +228,43 @@ test("Android: permiso de escritura, destino editable y creación confirmada en 
  assert.equal(posts,1);assert.equal(savedEvent.summary,"Evento nuevo real simulado");assert.equal(savedEvent.extendedProperties.private.lumaPriority,"high");assert.match(root.innerHTML,/Evento nuevo real simulado/);
  assert.equal(state().events.length,before);assert.doesNotMatch(store.get("luma-demo-v1"),/write_mock|Evento nuevo real simulado/);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+});
+
+
+test("Selector de fecha según vista: mes directo, semana y día exacto con febrero bisiesto",async()=>{
+ await import("../app.js?picker043");
+ click("tab",{tab:"calendar"});click("view",{view:"month"});
+ click("pick-date");assert.doesNotMatch(overlays.innerHTML,/picker-day-grid/);click("picker-year",{value:"2028"});click("picker-month",{value:"2"});
+ assert.match(root.innerHTML,/Febrero/);
+ click("view",{view:"week"});click("pick-date");
+ assert.match(overlays.innerHTML,/Ir a una semana/);
+ assert.equal((overlays.innerHTML.match(/data-action="picker-day"/g)||[]).length,29);
+ click("picker-month",{value:"3"});assert.match(overlays.innerHTML,/data-day="2028-03-31"/);
+ click("picker-day",{day:"2028-03-15"});assert.equal(overlays.innerHTML,"");assert.match(root.innerHTML,/data-day="2028-03-15"/);
+ click("view",{view:"day"});click("pick-year");click("picker-month",{value:"2"});click("picker-day",{day:"2028-02-29"});
+ assert.match(root.innerHTML,/Martes, 29/);
+ click("pick-year");click("picker-year",{value:"2027"});assert.equal((overlays.innerHTML.match(/data-action="picker-day"/g)||[]).length,28);
+ click("close");assert.match(root.innerHTML,/Martes, 29/);
+});
+
+test("Android recuerda autorización, restaura sin selector, limpia token rechazado y olvida cuenta",async()=>{
+ let restored=0,interactive=0,forgot=0,rejected;
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:true,onboarded:true}));
+ globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{
+  authorize:async()=>{interactive++;return {accessToken:"never_used",canWrite:true}},
+  restore:async options=>{restored++;if(options.rejectedToken)rejected=options.rejectedToken;return {accessToken:restored===1?"old_token":"new_token",canWrite:true,expiresIn:2700}},
+  forget:async()=>{forgot++}
+ }}};
+ globalThis.fetch=async(url,options)=>{
+  if(options.headers.Authorization==="Bearer old_token")return {ok:false,status:401};
+  const items=new URL(url).pathname.endsWith("calendarList")?[{id:"silent-cal",summary:"Cuenta restaurada",primary:true,accessRole:"owner"}]:[];
+  return {ok:true,json:async()=>({items})};
+ };
+ await import("../app.js?restore043");
+ await new Promise(r=>setTimeout(r,60));
+ assert.equal(restored,2);assert.equal(rejected,"old_token");assert.equal(interactive,0);
+ assert.match(root.innerHTML,/Conectado · creación activa/);
+ assert.doesNotMatch(store.get("luma-demo-v1"),/old_token|new_token|silent-cal/);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+ assert.equal(forgot,1);assert.equal(state().googleMode,false);
 });

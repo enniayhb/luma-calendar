@@ -11,4 +11,12 @@ public class LumaGooglePlugin extends Plugin {
     public void authorize(PluginCall call) {
         getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).startGoogleAuthorization(call));
     }
+    @PluginMethod
+    public void restore(PluginCall call) {
+        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).restoreGoogleAuthorization(call));
+    }
+    @PluginMethod
+    public void forget(PluginCall call) {
+        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).forgetGoogleAuthorization(call));
+    }
 }
