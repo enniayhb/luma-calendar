@@ -172,3 +172,16 @@ test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async(
  click("google-disconnect");
  assert.doesNotMatch(root.innerHTML,/Calendarios con acceso limitado/);
 });
+
+
+test("selección sobre un evento: cápsula del mismo tamaño de la barra, sin contorno",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const css=await readFile(new URL("../styles.css",import.meta.url),"utf8");
+ const overlay=css.match(/\.day-cell\.selected\.on-range::before\{([^}]+)\}/)?.[1];
+ assert.ok(overlay);
+ assert.match(overlay,/top:2px;left:2px;right:2px;height:var\(--date-range-height,31px\);border-radius:999px/);
+ assert.match(overlay,/background:color-mix\(in srgb,var\(--event\) var\(--range-selection-percent\)/);
+ assert.match(css,/\.date-range-layer\{[^}]*top:2px[^}]*height:var\(--date-range-height,31px\)/);
+ assert.match(css,/\.dates-row\{--date-range-height:29px\}/);
+ assert.match(css,/\.day-cell\.selected\.on-range \.day-num\{position:relative;background:transparent;[^}]*box-shadow:none/);
+});
