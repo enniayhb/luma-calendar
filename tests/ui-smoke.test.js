@@ -2,8 +2,8 @@
 // It does not validate actual browser layout, touch gestures, screen-reader or CSS.
 import test from "node:test";
 import assert from "node:assert/strict";
-const store=new Map(),handlers={},nodes=new Map();
-function node(){return {innerHTML:"",textContent:"",scrollTop:0,dataset:{scale:"44"},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},focus(){}}}
+const store=new Map(),handlers={},nodes=new Map(),cssValues=new Map();
+function node(){return {innerHTML:"",textContent:"",scrollTop:0,dataset:{scale:"44"},style:{setProperty(k,v){cssValues.set(k,v)}},classList:{add(){},remove(){},toggle(){}},focus(){}}}
 const root=node(),overlays=node(),toast=node();nodes.set("#app",root);nodes.set("#overlays",overlays);nodes.set("#toast",toast);
 globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
 globalThis.document={querySelector(s){if(nodes.has(s))return nodes.get(s);if(s==="#timeline-scroll"&&root.innerHTML.includes('id="timeline-scroll"'))return node();if(s==="#search-results"){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)}return null},documentElement:node(),body:node(),addEventListener:(event,fn)=>{handlers[event]=fn}};
@@ -17,13 +17,27 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  await import("../app.js");
  assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);
- click("view",{view:"week"});assert.match(root.innerHTML,/timeline-grid weekly/);
- click("view",{view:"day"});assert.match(root.innerHTML,/timeline-grid daily/);
- click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);
+ const coincidentDay=state().events.find(e=>e.id==="demo-6").startDate;
+ click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);
+ click("view",{view:"week"});assert.match(root.innerHTML,/timeline-grid weekly/);assert.match(root.innerHTML,/2 eventos coinciden esta semana/);
+ click("view",{view:"day"});assert.match(root.innerHTML,/timeline-grid daily/);assert.match(root.innerHTML,/timeline-conflict/);
+ click("details",{occ:"demo-6@"+coincidentDay});assert.match(overlays.innerHTML,/Coincide con Preparar extraordinario/);click("close");
+ click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);change({actionChange:"agenda-period"},"week");assert.match(root.innerHTML,/Horario coincidente/);
  click("tab",{tab:"search"});input({},"coloquio","search-input");assert.match(nodes.get("#search-results").innerHTML,/Coloquio/);
  click("tab",{tab:"settings"});assert.match(root.innerHTML,/Mis calendarios/);
  click("setting",{setting:"appearance"});click("theme",{value:"dark"});assert.equal(state().prefs.theme,"dark");
- click("theme",{value:"light"});click("tab",{tab:"calendar"});click("view",{view:"month"});
+ click("theme",{value:"light"});assert.match(root.innerHTML,/Guardar cambios/);
+ const rangeOutput=node();nodes.set('[data-pref-output="pastel"]',rangeOutput);
+ handlers.input({target:{dataset:{pref:"pastel"},type:"range",value:"35"}});
+ assert.equal(cssValues.get("--pastel-percent"),"35%");assert.equal(rangeOutput.textContent,"35%");
+ change({pref:"pastel"},"35","range");assert.equal(state().prefs.pastel,35);
+ handlers.input({target:{dataset:{pref:"transparency"},type:"range",value:"25"}});
+ assert.equal(cssValues.get("--glass-opacity"),"75%");
+ nodes.set('[data-pref="transparency"]',{dataset:{pref:"transparency"},type:"range",value:"25"});
+ click("save-appearance");assert.equal(state().prefs.transparency,25);assert.match(toast.textContent,/Apariencia guardada/);
+ click("settings-back");click("setting",{setting:"appearance"});
+ assert.match(root.innerHTML,/data-pref-output="pastel">35%/);assert.match(root.innerHTML,/data-pref-output="transparency">25%/);
+ click("tab",{tab:"calendar"});click("view",{view:"month"});
  click("new");assert.match(overlays.innerHTML,/Nuevo evento/);
  input({field:"title"},"Evento QA");
  change({field:"allDay"},"","checkbox",true);
@@ -41,4 +55,10 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  event=state().events.find(e=>e.title==="Evento QA editado");assert.ok(event);
  click("details",{occ:event.id+"@"+event.startDate});click("delete-event");click("confirm-sub");
  assert.ok(!state().events.find(e=>e.id===event.id));
+ // A fresh module instance simulates reloading with the same browser storage.
+ await import("../app.js?reload=1");
+ click("tab",{tab:"settings"});click("setting",{setting:"appearance"});
+ assert.match(root.innerHTML,/data-pref-output="pastel">35%/);
+ assert.match(root.innerHTML,/data-pref-output="transparency">25%/);
+ assert.equal(cssValues.get("--glass-opacity"),"75%");
 });

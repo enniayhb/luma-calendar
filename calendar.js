@@ -95,6 +95,22 @@ export function assignAllDayLanes(events,week){
  for(const e of clipped){let lane=lanes.findIndex(l=>l.every(o=>o.to<e.from||o.from>e.to));if(lane===-1){for(let i=e.from;i<=e.to;i++)overflow[i]++;continue;}lanes[lane].push({...e,lane});}
  return {lanes,overflow};
 }
+// Restrict conflicts to the visible period; adjacent events and all-day events are not conflicts.
+export function timedConflictIds(events,from,to){
+ const endOfPeriod=(diffDays(from,to)+1)*1440;
+ const spans=events.filter(e=>!e.allDay).map(e=>({
+  id:e.occurrenceId||e.id,
+  start:Math.max(0,diffDays(from,e.startDate)*1440+minutes(e.startTime)),
+  end:Math.min(endOfPeriod,diffDays(from,e.endDate)*1440+minutes(e.endTime))
+ })).filter(e=>e.end>e.start).sort((a,b)=>a.start-b.start||b.end-a.end);
+ const ids=new Set();let active=[];
+ for(const span of spans){
+  active=active.filter(e=>e.end>span.start);
+  for(const other of active){if(other.id!==span.id){ids.add(other.id);ids.add(span.id)}}
+  active.push(span);
+ }
+ return ids;
+}
 export function overlapWith(candidate,other){
  if(candidate.allDay||other.allDay)return false;
  const a=diffDays(candidate.startDate,candidate.endDate)*1440+minutes(candidate.endTime),start=minutes(candidate.startTime);

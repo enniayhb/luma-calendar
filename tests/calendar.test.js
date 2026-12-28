@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {monthWeeks,addDays,occurrences,assignTimedLanes,assignAllDayLanes,overlapWith,validateEvent} from "../calendar.js";
+import {monthWeeks,addDays,occurrences,assignTimedLanes,assignAllDayLanes,timedConflictIds,overlapWith,validateEvent} from "../calendar.js";
 const e=(id,startDate,endDate,startTime="09:00",endTime="10:00",extra={})=>({id,title:id,startDate,endDate,startTime,endTime,repeat:"none",allDay:false,priority:"normal",...extra});
 test("el mes incluye todas sus fechas y siete columnas",()=>{const w=monthWeeks("2027-01-11",1);assert.equal(w[0][0],"2026-12-28");assert.equal(w.at(-1).at(-1),"2027-01-31");assert.ok(w.every(x=>x.length===7))});
 test("sumar días atraviesa meses correctamente",()=>assert.equal(addDays("2027-01-31",1),"2027-02-01"));
@@ -10,3 +10,12 @@ test("coincidencias horarias usan carriles separados",()=>{let a=e("a","2027-01-
 test("evento nocturno ocupa dos días sin duplicar su identidad",()=>{let a=e("a","2027-01-11","2027-01-12","23:00","02:00");let b=assignTimedLanes([a],"2027-01-12");assert.equal(b[0].minuteStart,0);assert.equal(b[0].minuteEnd,120)});
 test("recurrencia semanal, excepciones y fecha de fin",()=>{let a=e("r","2027-01-04","2027-01-04","09:00","10:00",{repeat:"weekly",until:"2027-01-25",exceptions:["2027-01-11"]});let o=occurrences([a],"2027-01-01","2027-02-10");assert.deepEqual(o.map(x=>x.startDate),["2027-01-04","2027-01-18","2027-01-25"])});
 test("valida fin posterior al inicio",()=>{assert.ok(validateEvent(e("a","2027-01-11","2027-01-11","12:00","11:00")));assert.equal(validateEvent(e("a","2027-01-11","2027-01-12","23:00","01:00")),"")});
+
+test("avisos de coincidencia se limitan al periodo y excluyen día completo y citas consecutivas",()=>{
+ const a=e("a","2027-01-11","2027-01-11","10:00","12:00"),b=e("b","2027-01-11","2027-01-11","11:00","13:00"),c=e("c","2027-01-11","2027-01-11","13:00","14:00");
+ const all=e("all","2027-01-11","2027-01-14","00:00","23:59",{allDay:true});
+ const x=e("x","2027-01-12","2027-01-13","23:00","02:00"),y=e("y","2027-01-13","2027-01-13","01:30","03:00");
+ const items=[a,b,c,all,x,y];assert.deepEqual([...timedConflictIds(items,"2027-01-11","2027-01-11")].sort(),["a","b"]);
+ assert.equal(timedConflictIds(items,"2027-01-12","2027-01-12").size,0);
+ assert.deepEqual([...timedConflictIds(items,"2027-01-13","2027-01-13")].sort(),["x","y"]);
+});
