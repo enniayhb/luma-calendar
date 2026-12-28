@@ -32,6 +32,20 @@ const getCal=id=>data.calendars.find(c=>c.id===id)||data.calendars[0]||CALENDARS
 function getOccs(from,to,filtered=true){const ev=filtered?data.events.filter(e=>getCal(e.calendarId).visible!==false&&(!state.filterCalendars||state.filterCalendars.includes(e.calendarId))&&(!state.filterTags.length||state.filterTags.every(t=>e.tags?.includes(t)))):data.events;const all=occurrences(ev,from,to);all.forEach(e=>occCache.set(e.occurrenceId,e));return all}
 const getOcc=id=>occCache.get(id)||null;
 const colorStyle=e=>`--event:${safeColor(getCal(e.calendarId).color)}`;
+const pastelPercent=()=>Math.min(90,Math.max(25,+data.prefs.pastel||65));
+const rangeSelectionPercent=()=>Math.min(100,pastelPercent()+18);
+function rangeSelectionStyle(e){
+ const color=safeColor(getCal(e.calendarId).color);
+ const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ const weight=rangeSelectionPercent()/100;
+ const luminance=values=>values.map(c=>{const v=c/255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4}).reduce((a,c,i)=>a+c*[0.2126,0.7152,0.0722][i],0);
+ const ink=surface=>{
+  const mix=rgb(color).map((c,i)=>c*weight+rgb(surface)[i]*(1-weight));
+  const l=luminance(mix),dark=luminance(rgb("#232128"));
+  return (l+0.05)/(dark+0.05)>=1.05/(l+0.05)?"#232128":"#ffffff";
+ };
+ return `${colorStyle(e)};--range-ink-light:${ink("#ffffff")};--range-ink-dark:${ink("#302e35")}`;
+}
 const eIcon=e=>e.icon||getCal(e.calendarId).icon||"calendar-days";
 const isSelected=e=>state.selected===e.occurrenceId;
 const weekday=ds=>cap(fmt(ds,{weekday:"long"}));
@@ -41,7 +55,8 @@ const duration=e=>{if(e.allDay){let d=diffDays(e.startDate,e.endDate)+1;return d
 function applyTheme(){
  document.documentElement.dataset.theme=data.prefs.theme;
  document.documentElement.style.setProperty("--light-bg",safeColor(data.prefs.background));
- document.documentElement.style.setProperty("--pastel-percent",Math.min(90,Math.max(25,+data.prefs.pastel||65))+"%");
+ document.documentElement.style.setProperty("--pastel-percent",pastelPercent()+"%");
+ document.documentElement.style.setProperty("--range-selection-percent",rangeSelectionPercent()+"%");
  document.documentElement.style.setProperty("--glass-opacity",(100-Math.min(30,Math.max(0,Number(data.prefs.transparency)||0)))+"%");
  document.documentElement.dataset.textsize=data.prefs.textSize;
  document.documentElement.dataset.motion=data.prefs.motionMode;
@@ -204,8 +219,8 @@ function renderMonth(){
   wk.forEach((ds,i)=>{
     const all=events.filter(e=>occursOn(e,ds)),dots=(mixed?all.filter(e=>!e.allDay):all),overflow=Math.max(0,dots.length-3)+lanes.overflow[i];
     const colors=dots.slice(0,3).map(e=>`<i style="${colorStyle(e)}"></i>`).join("");
-    const onRange=mixed&&lanes.lanes[0].some(e=>i>=e.from&&i<=e.to);
-    html+=`<button class="day-cell ${ds.slice(0,7)!==state.day.slice(0,7)?"outside":""} ${ds===state.day?"selected":""} ${ds===today()?"today":""} ${onRange?"on-range":""}" data-action="choose-day" data-day="${ds}" aria-label="${esc(fmt(ds,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}, ${all.length} eventos" aria-pressed="${ds===state.day}"${ds===today()? ' aria-current="date"':""}><span class="day-num">${date(ds).getDate()}</span><span class="dots">${colors}${overflow?`<small>+${overflow}</small>`:""}</span></button>`
+    const onRange=mixed&&lanes.lanes[0].find(e=>i>=e.from&&i<=e.to);
+    html+=`<button class="day-cell ${ds.slice(0,7)!==state.day.slice(0,7)?"outside":""} ${ds===state.day?"selected":""} ${ds===today()?"today":""} ${onRange?"on-range":""}" data-action="choose-day" data-day="${ds}"${onRange?` style="${rangeSelectionStyle(onRange)}"`:""} aria-label="${esc(fmt(ds,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))}, ${all.length} eventos" aria-pressed="${ds===state.day}"${ds===today()? ' aria-current="date"':""}><span class="day-num">${date(ds).getDate()}</span><span class="dots">${colors}${overflow?`<small>+${overflow}</small>`:""}</span></button>`
   });html+="</div></div>"
  }
  html+="</div>";const dayEvents=events.filter(e=>occursOn(e,state.day)),conflicts=timedConflictIds(dayEvents,state.day,state.day);

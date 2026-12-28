@@ -139,7 +139,7 @@ test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async(
  globalThis.fetch=async url=>{
   const u=new URL(url);
   if(u.pathname.endsWith("calendarList"))return {ok:true,json:async()=>({items:[
-   {id:"readable",summary:"Lectura de prueba",primary:true,accessRole:"owner"},
+   {id:"readable",summary:"Lectura de prueba",primary:true,accessRole:"owner",backgroundColor:"#718fd6"},
    {id:"busy-only",summary:limitedName,accessRole:"freeBusyReader"}
   ]})};
   return {ok:true,json:async()=>({items:[{id:"all-day",summary:"Evento de día completo QA",start:{date:day},end:{date:new Date(new Date(day+"T12:00:00Z").getTime()+86400000).toISOString().slice(0,10)}}]})};
@@ -149,7 +149,8 @@ test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async(
  assert.match(root.innerHTML,/Conectado · solo lectura/);
  assert.doesNotMatch(root.innerHTML,/Consulta parcial|Calendarios con acceso limitado|Calendario con disponibilidad de prueba/);
  click("view",{view:"month"});click("choose-day",{day});
- assert.match(root.innerHTML,/class="day-cell [^"]*selected[^"]*on-range[^"]*"[^>]*data-day="[^"]+"/);
+ assert.match(root.innerHTML,/class="day-cell [^"]*selected[^"]*on-range[^"]*"[^>]*data-day="[^"]+"[^>]*style="--event:#718fd6;--range-ink-light:#[0-9a-f]{6};--range-ink-dark:#[0-9a-f]{6}"/);
+ assert.equal(cssValues.get("--range-selection-percent"),Math.min(100,Number(state().prefs.pastel)+18)+"%");
  assert.match(root.innerHTML,/class="day-range"/);
  assert.match(root.innerHTML,/aria-current="date"/);
  window.scrollY=230;

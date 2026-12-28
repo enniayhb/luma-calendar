@@ -115,6 +115,8 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 .google-diagnostics-content ul{padding:0;margin:0;list-style:none}
 .google-diagnostics-content li{padding:9px 0;border-top:1px solid var(--line)}
 
-/* On an all-day range the date's selection is an outline, not a second fill. */
-.day-cell.selected.on-range .day-num{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text);font-weight:700;opacity:1}
+/* A selected range day uses a slightly stronger tint of that very event. */
+.day-cell.selected.on-range .day-num{background:color-mix(in srgb,var(--event) var(--range-selection-percent),var(--surface));color:var(--range-ink-light);box-shadow:none;font-weight:700;opacity:1}
+:root[data-theme=dark] .day-cell.selected.on-range .day-num{color:var(--range-ink-dark)}
+@media(prefers-color-scheme:dark){:root[data-theme=auto] .day-cell.selected.on-range .day-num{color:var(--range-ink-dark)}}
 .day-cell.today:not(.selected) .day-num{box-shadow:inset 0 0 0 1px var(--accent-strong)}

@@ -27,7 +27,7 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 
 ## Ajuste visual (v0.3.1)
 
-Los calendarios con acceso limitado se muestran exclusivamente en Ajustes → Google Calendar, dentro de un apartado desplegable con recuento y lista. Las pantallas principales conservan únicamente el estado de conexión; si falla una consulta, el estado enlaza a los detalles de Google Calendar en Ajustes. No cambia ningún permiso ni evento real. Cambiar de mes con gestos o flechas conserva el desplazamiento de la página; al seleccionar una fecha cubierta por una barra de día completo, se usa un contorno sin relleno adicional para mantener el color del evento.
+Los calendarios con acceso limitado se muestran exclusivamente en Ajustes → Google Calendar, dentro de un apartado desplegable con recuento y lista. Las pantallas principales conservan únicamente el estado de conexión; si falla una consulta, el estado enlaza a los detalles de Google Calendar en Ajustes. No cambia ningún permiso ni evento real. Cambiar de mes con gestos o flechas conserva el desplazamiento de la página; al seleccionar una fecha cubierta por una barra de día completo, el círculo seleccionado usa el color del mismo evento con 18 puntos más de intensidad (máximo 100 %), sin contorno ni relleno de otro color. El número conserva un contraste legible.
 
 ## Aplicación Android (v0.3.0)
 
