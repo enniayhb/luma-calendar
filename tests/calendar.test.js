@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {monthWeeks,addDays,occurrences,assignTimedLanes,assignAllDayLanes,timedConflictIds,overlapWith,validateEvent} from "../calendar.js";
+import {monthWeeks,addDays,occurrences,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent} from "../calendar.js";
 const e=(id,startDate,endDate,startTime="09:00",endTime="10:00",extra={})=>({id,title:id,startDate,endDate,startTime,endTime,repeat:"none",allDay:false,priority:"normal",...extra});
 test("el mes incluye todas sus fechas y siete columnas",()=>{const w=monthWeeks("2027-01-11",1);assert.equal(w[0][0],"2026-12-28");assert.equal(w.at(-1).at(-1),"2027-01-31");assert.ok(w.every(x=>x.length===7))});
 test("sumar días atraviesa meses correctamente",()=>assert.equal(addDays("2027-01-31",1),"2027-02-01"));
@@ -18,4 +18,13 @@ test("avisos de coincidencia se limitan al periodo y excluyen día completo y ci
  const items=[a,b,c,all,x,y];assert.deepEqual([...timedConflictIds(items,"2027-01-11","2027-01-11")].sort(),["a","b"]);
  assert.equal(timedConflictIds(items,"2027-01-12","2027-01-12").size,0);
  assert.deepEqual([...timedConflictIds(items,"2027-01-13","2027-01-13")].sort(),["x","y"]);
+});
+
+test("pares de coincidencia identifican ambos eventos y su intersección exacta",()=>{
+ const a=e("a","2027-01-11","2027-01-11","10:00","12:00"),b=e("b","2027-01-11","2027-01-11","11:00","13:00"),c=e("c","2027-01-11","2027-01-11","11:30","11:45"),d=e("d","2027-01-11","2027-01-11","13:00","14:00");
+ const res=timedConflictPairs([a,b,c,d],"2027-01-11","2027-01-11");
+ assert.equal(res.length,3);assert.deepEqual(res.map(p=>[p.first.id,p.second.id,p.start,p.end]),[["a","b",660,720],["a","c",690,705],["b","c",690,705]]);
+ const night=e("n","2027-01-11","2027-01-12","23:00","02:00"),midnight=e("m","2027-01-12","2027-01-12","01:30","03:00");
+ const [pair]=timedConflictPairs([night,midnight],"2027-01-12","2027-01-12");
+ assert.equal(pair.start,90);assert.equal(pair.end,120);assert.equal(pair.first.id,"n");assert.equal(pair.second.id,"m");
 });

@@ -96,19 +96,26 @@ export function assignAllDayLanes(events,week){
  return {lanes,overflow};
 }
 // Restrict conflicts to the visible period; adjacent events and all-day events are not conflicts.
-export function timedConflictIds(events,from,to){
+export function timedConflictPairs(events,from,to){
  const endOfPeriod=(diffDays(from,to)+1)*1440;
  const spans=events.filter(e=>!e.allDay).map(e=>({
-  id:e.occurrenceId||e.id,
+  id:e.occurrenceId||e.id,event:e,
   start:Math.max(0,diffDays(from,e.startDate)*1440+minutes(e.startTime)),
   end:Math.min(endOfPeriod,diffDays(from,e.endDate)*1440+minutes(e.endTime))
  })).filter(e=>e.end>e.start).sort((a,b)=>a.start-b.start||b.end-a.end);
- const ids=new Set();let active=[];
+ const pairs=[];let active=[];
  for(const span of spans){
   active=active.filter(e=>e.end>span.start);
-  for(const other of active){if(other.id!==span.id){ids.add(other.id);ids.add(span.id)}}
+  for(const other of active){
+   if(other.id!==span.id)pairs.push({first:other.event,second:span.event,start:Math.max(other.start,span.start),end:Math.min(other.end,span.end),from});
+  }
   active.push(span);
  }
+ return pairs;
+}
+export function timedConflictIds(events,from,to){
+ const ids=new Set();
+ for(const pair of timedConflictPairs(events,from,to)){ids.add(pair.first.occurrenceId||pair.first.id);ids.add(pair.second.occurrenceId||pair.second.id)}
  return ids;
 }
 export function overlapWith(candidate,other){

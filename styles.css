@@ -28,7 +28,7 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 @keyframes slide-up{from{transform:translateY(35px);opacity:.3}to{transform:translateY(0);opacity:1}}
 @media(min-width:640px){.app-shell{box-shadow:0 0 35px #45364a0c}.screen{padding-left:19px;padding-right:19px}}
 @media(max-width:365px){.screen{padding-left:11px;padding-right:11px}.day-num{width:29px;height:29px}.date-range-layer{height:29px}.dock{width:calc(100% - 22px)}.dock-item span{font-size:.6rem}.agenda-date{flex-basis:38px}.event-card{padding:10px}.event-icon .icon{width:25px;height:25px}.timeline-grid.weekly,.timeline-header{grid-template-columns:32px repeat(7,minmax(0,1fr))}.week-all{grid-template-columns:32px 1fr}.timeline-event strong{font-size:.61rem}.timeline-event .icon{width:11px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}:root[data-motion=reduced] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){:root[data-motion=auto] *,:root:not([data-motion]) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}:root[data-motion=reduced] *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 
 /* Mobile review v0.1.1: calm flat cards, untrapped scrolling, consistent visual feedback. */
 :root{--conflict-ink:#735729;--conflict-bg:#f3e9d7}
@@ -65,10 +65,26 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 @media(max-width:365px){.agenda-date{flex-basis:37px}.agenda-group{gap:7px}.agenda-events .event-card{padding:10px;gap:7px}.agenda-events .event-icon{width:26px}.conflict-notice{padding:8px 10px}}
 
 /* Brief, non-blocking navigation reveal. The fixed dock remains outside the animated main. */
-@media(prefers-reduced-motion:no-preference){
- :root:not([data-motion=reduced]) .screen.screen-arrive{animation:screen-arrive 230ms cubic-bezier(.2,.7,.25,1)}
-}
+:root:not([data-motion=reduced]) .screen.screen-arrive{animation:screen-arrive 360ms cubic-bezier(.2,.65,.3,1)}
 @keyframes screen-arrive{
- from{opacity:.50;filter:blur(3.5px);transform:translateY(3px)}
- to{opacity:1;filter:blur(0);transform:translateY(0)}
+ 0%{opacity:.20;filter:blur(8px);transform:translateY(5px)}
+ 35%{opacity:.76;filter:blur(3px);transform:translateY(2px)}
+ 100%{opacity:1;filter:blur(0);transform:translateY(0)}
 }
+
+/* The conflict notice opens exact intersecting intervals and their two event cards. */
+.conflict-button{width:100%;text-align:left;min-height:48px;border:1px solid color-mix(in srgb,var(--conflict-ink) 15%,transparent)}
+.conflict-button>span{flex:1}
+.conflict-button>.conflict-chevron{width:16px;height:16px}
+.conflict-button:active{background:color-mix(in srgb,var(--conflict-ink) 9%,var(--conflict-bg))}
+.conflicts-sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.conflict-pair{display:flex;flex-direction:column;gap:8px;padding:11px;background:var(--surface);border:1px solid var(--line);border-radius:18px}
+.conflict-period{display:flex;align-items:center;gap:8px;color:var(--conflict-ink);background:var(--conflict-bg);border-radius:12px;padding:9px 10px}
+.conflict-period>.icon{width:18px;height:18px}
+.conflict-period>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.conflict-period strong{font-size:.78rem}
+.conflict-period small{color:inherit;font-size:.71rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.conflict-event{padding:10px 11px;border-radius:13px;gap:7px}
+.conflict-event .event-icon .icon{width:23px;height:23px}
+.conflict-event>.conflict-event-arrow{width:14px;height:14px;color:var(--sub)}
+.motion-settings{gap:9px}
