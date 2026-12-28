@@ -121,7 +121,7 @@ public class MainActivity extends BridgeActivity {
         pendingAccount = new Account(name, "com.google");
         String rejectedToken = call.getString("rejectedToken");
         if (rejectedToken != null && !rejectedToken.isEmpty()) {
-            Identity.getAuthorizationClient(this).clearToken(new ClearTokenRequest.Builder().setToken(rejectedToken).build())
+            Identity.getAuthorizationClient(this).clearToken(ClearTokenRequest.builder().setToken(rejectedToken).build())
                 .addOnCompleteListener(this, task -> {
                     if (pendingAuthorization != call) return;
                     if (!task.isSuccessful()) { fail("No se pudo renovar la sesión de Google."); return; }
