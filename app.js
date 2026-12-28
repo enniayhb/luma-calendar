@@ -192,15 +192,15 @@ function renderSettings(){
  else if(s==="search")html=`<div class="setting-group">${toggle("history","Guardar historial")}${toggle("rememberSearchFilters","Conservar últimos filtros")}<div class="setting-block"><button class="outline-btn" data-action="clear-history">Borrar búsquedas recientes</button></div></div>`;
  else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">Los recordatorios se guardan en los eventos de prueba. Las notificaciones reales se conectarán con Google Calendar en una siguiente etapa.</p>`;
  else if(s==="google")html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>Google Calendar</h2><p>Esta versión es una demostración local. No se ha conectado ninguna cuenta ni se han leído eventos reales.</p><button class="primary full" data-action="connect-google">Conectar con Google</button></div></div><div class="setting-group"><div class="setting-block"><strong>Datos de demostración</strong><p class="muted">Los cambios se guardan únicamente en este navegador.</p><button class="outline-btn" data-action="reset-demo">Restablecer ejemplos</button></div></div>`;
- else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.1.1 · demostración</p><p class="muted">Calendario móvil de prueba. Los cambios son locales y no se sincronizan con Google. Manrope y Lucide se incluyen con sus licencias.</p><button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button></div></div>`;
+ else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.1.2 · demostración</p><p class="muted">Calendario móvil de prueba. Los cambios son locales y no se sincronizan con Google. Manrope y Lucide se incluyen con sus licencias.</p><button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button></div></div>`;
  return settingHeader(title)+html
 }
-function render({reset=false,preserveTimeline=true}={}){
+function render({reset=false,preserveTimeline=true,animate=false}={}){
  applyTheme();let pos=window.scrollY,oldTimeline=document.querySelector("#timeline-scroll")?.scrollTop||0;
  occCache=new Map();
  if(!data.onboarded){root.innerHTML=welcome();renderOverlays();return}
  let content=state.tab==="calendar"?renderCalendar():state.tab==="agenda"?renderAgenda():state.tab==="search"?renderSearch():renderSettings();
- root.innerHTML=`<main class="screen ${state.tab}-screen"><div class="demo-status"><span class="demo-dot"></span> Demostración local</div>${content}</main>${dock()}`;
+ root.innerHTML=`<main class="screen ${state.tab}-screen${animate&&!data.prefs.reducedMotion?" screen-arrive":""}"><div class="demo-status"><span class="demo-dot"></span> Demostración local</div>${content}</main>${dock()}`;
  const tl=document.querySelector("#timeline-scroll"),key=state.view+"|"+(state.view==="week"?weekStart(state.day,+data.prefs.firstDay):state.day);
  if(tl){if(preserveTimeline&&state.lastTimelineKey===key)tl.scrollTop=oldTimeline;else{let start=minutes(data.prefs.hourStart);if(data.prefs.autoHours){const ds=state.view==="week"?weekStart(state.day,+data.prefs.firstDay):state.day,ed=state.view==="week"?addDays(ds,6):ds,ev=getOccs(ds,ed).filter(e=>!e.allDay);if(ev.length)start=Math.min(...ev.map(e=>minutes(e.startTime)));}tl.scrollTop=Math.max(0,start*Number(tl.dataset.scale)/60-12)}state.lastTimelineKey=key}
  if(reset)window.scrollTo(0,0);else if(pos)window.scrollTo(0,pos);
@@ -317,7 +317,7 @@ function addTag(){
  preserveForm(()=>{state.sub=null;state.tagInput=""})
 }
 function movePeriod(n){if(state.view==="month")state.day=addMonths(state.day,n);else if(state.view==="week")state.day=addDays(state.day,n*7);else state.day=addDays(state.day,n);state.selected=null;render({reset:true,preserveTimeline:false})}
-function changeTab(tab){if(state.tab==="search")saveRecent();state.tab=tab;state.settings=null;state.selected=null;if(tab==="search"&&!data.prefs.rememberSearchFilters){state.searchPeriod="all";state.searchCalendar="all";state.searchTag=""}render({reset:true,preserveTimeline:false})}
+function changeTab(tab){const animate=state.tab!==tab||state.settings!==null;if(state.tab==="search")saveRecent();state.tab=tab;state.settings=null;state.selected=null;if(tab==="search"&&!data.prefs.rememberSearchFilters){state.searchPeriod="all";state.searchCalendar="all";state.searchTag=""}render({reset:true,preserveTimeline:false,animate})}
 document.addEventListener("click",ev=>{
  const b=ev.target.closest("[data-action]");if(!b){
   const column=ev.target.closest(".timeline-column");if(column&&!state.modal&&state.view==="day"){const h=Number(document.querySelector("#timeline-scroll").dataset.scale),rect=column.getBoundingClientRect(),minute=Math.max(0,Math.min(1410,Math.floor((ev.clientY-rect.top)/h*60/30)*30));startForm(null,column.dataset.day,asTime(minute));}
@@ -328,10 +328,10 @@ document.addEventListener("click",ev=>{
  ev.preventDefault();
  const a=b.dataset.action,v=b.dataset.value;
  switch(a){
- case "start-demo":data.onboarded=true;persist();state.modal=null;render({reset:true});break;
+ case "start-demo":data.onboarded=true;persist();state.modal=null;render({reset:true,animate:true});break;
  case "connect-google":state.modal="google";renderOverlays();break;
  case "tab":changeTab(b.dataset.tab);break;
- case "view":state.view=b.dataset.view;state.selected=null;render({reset:true,preserveTimeline:false});break;
+ case "view":if(state.view!==b.dataset.view){state.view=b.dataset.view;state.selected=null;render({reset:true,preserveTimeline:false,animate:true})}break;
  case "previous":movePeriod(-1);break;case "next":movePeriod(1);break;
  case "today":state.day=today();state.agendaPeriod="upcoming";state.agendaDays=60;state.selected=null;render({reset:true,preserveTimeline:false});break;
  case "pick-date":state.modal="date";renderOverlays();break;
@@ -372,8 +372,8 @@ document.addEventListener("click",ev=>{
  case "clear-search":state.search="";render();document.querySelector("#search-input")?.focus();break;
  case "recent":state.search=b.dataset.query;render();break;
  case "clear-history":data.recent=[];persist();render();notify("Historial borrado.");break;
- case "setting":state.settings=b.dataset.setting;render({reset:true});break;
- case "settings-back":state.settings=null;render({reset:true});break;
+ case "setting":if(state.settings!==b.dataset.setting){state.settings=b.dataset.setting;render({reset:true,animate:true})}break;
+ case "settings-back":if(state.settings!==null){state.settings=null;render({reset:true,animate:true})}break;
  case "theme":data.prefs.theme=v;persist();render();break;
  case "save-appearance":saveAppearance();break;
  case "reset-demo":state.sub={type:"confirm",title:"Restablecer datos de demostración",text:"Se borrarán los cambios locales de esta demostración y volverán los eventos de ejemplo.",button:"Restablecer",danger:true,callback:()=>{data.events=sampleEvents(today());data.calendars=clone(CALENDARS);data.tags=[...TAGS];data.recent=[];persist();state.filterCalendars=null;state.filterTags=[];render();notify("Ejemplos restablecidos.")}};renderOverlays();break;

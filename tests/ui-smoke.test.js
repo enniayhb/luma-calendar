@@ -16,16 +16,16 @@ const input=(dataset,value,id="")=>handlers.input({target:{dataset,value,id,type
 test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences",async()=>{
  await import("../app.js");
  assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);
- click("start-demo");assert.match(root.innerHTML,/month-card/);
+ click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
  const coincidentDay=state().events.find(e=>e.id==="demo-6").startDate;
- click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);
- click("view",{view:"week"});assert.match(root.innerHTML,/timeline-grid weekly/);assert.match(root.innerHTML,/2 eventos coinciden esta semana/);
+ click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);assert.doesNotMatch(root.innerHTML,/screen-arrive/);
+ click("view",{view:"week"});assert.match(root.innerHTML,/timeline-grid weekly/);assert.match(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/2 eventos coinciden esta semana/);
  click("view",{view:"day"});assert.match(root.innerHTML,/timeline-grid daily/);assert.match(root.innerHTML,/timeline-conflict/);
  click("details",{occ:"demo-6@"+coincidentDay});assert.match(overlays.innerHTML,/Coincide con Preparar extraordinario/);click("close");
- click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);change({actionChange:"agenda-period"},"week");assert.match(root.innerHTML,/Horario coincidente/);
+ click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);assert.match(root.innerHTML,/screen-arrive/);change({actionChange:"agenda-period"},"week");assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/Horario coincidente/);
  click("tab",{tab:"search"});input({},"coloquio","search-input");assert.match(nodes.get("#search-results").innerHTML,/Coloquio/);
  click("tab",{tab:"settings"});assert.match(root.innerHTML,/Mis calendarios/);
- click("setting",{setting:"appearance"});click("theme",{value:"dark"});assert.equal(state().prefs.theme,"dark");
+ click("setting",{setting:"appearance"});assert.match(root.innerHTML,/screen-arrive/);click("theme",{value:"dark"});assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.equal(state().prefs.theme,"dark");
  click("theme",{value:"light"});assert.match(root.innerHTML,/Guardar cambios/);
  const rangeOutput=node();nodes.set('[data-pref-output="pastel"]',rangeOutput);
  handlers.input({target:{dataset:{pref:"pastel"},type:"range",value:"35"}});
@@ -61,4 +61,13 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  assert.match(root.innerHTML,/data-pref-output="pastel">35%/);
  assert.match(root.innerHTML,/data-pref-output="transparency">25%/);
  assert.equal(cssValues.get("--glass-opacity"),"75%");
+ click("settings-back");assert.match(root.innerHTML,/screen-arrive/);
+ click("setting",{setting:"accessibility"});
+ change({pref:"reducedMotion"},"","checkbox",true);
+ assert.equal(state().prefs.reducedMotion,true);
+ assert.equal(document.documentElement.dataset.motion,"reduced");
+ click("tab",{tab:"calendar"});assert.doesNotMatch(root.innerHTML,/screen-arrive/);
+ click("tab",{tab:"settings"});click("setting",{setting:"accessibility"});
+ change({pref:"reducedMotion"},"","checkbox",false);
+ click("tab",{tab:"calendar"});assert.match(root.innerHTML,/screen-arrive/);
 });

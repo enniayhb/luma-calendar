@@ -1,4 +1,4 @@
-# Luma Calendar — v0.1.1 (demostración)
+# Luma Calendar — v0.1.2 (demostración)
 
 Calendario móvil original, pensado para orientación vertical. Esta versión inicial es un prototipo funcional local con eventos exclusivamente ficticios. No solicita permisos, no inicia sesión con Google y no accede a calendarios reales.
 
@@ -24,6 +24,10 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 - CRUD local de eventos, iconos, etiquetas reutilizables o de uso único, prioridades, recurrencias básicas, excepciones y recordatorios informativos.
 - Ajustes por sección, visibilidad de calendarios, historial, exportación JSON y persistencia local.
 - Manifest y caché de la interfaz para instalación web en navegadores compatibles.
+
+## Animaciones de navegación v0.1.2
+
+Fundido, desenfoque y desplazamiento de 3 px en 230 ms al cambiar entre pestañas, vistas de calendario y subpantallas de Ajustes. No se anima al escribir, modificar filtros, elegir un evento o desplazar las horas. El dock permanece fuera de la animación y se respeta la preferencia de movimiento reducido del sistema y de Luma.
 
 ## Correcciones de la revisión móvil v0.1.1
 
