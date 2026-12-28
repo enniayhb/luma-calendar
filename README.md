@@ -1,10 +1,10 @@
-# Luma Calendar — v0.2.0 (lectura de Google Calendar)
+# Luma Calendar — v0.3.0 (Android y vista previa web)
 
-Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de solo lectura a Google Calendar. El usuario debe configurar su propio cliente OAuth web; no se envían ejemplos a Google, ni se modifican calendarios reales. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
+Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de solo lectura a Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. no se envían ejemplos a Google, ni se modifican calendarios reales. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
 
 ## Probar
 
-No hay dependencias npm de producción ni compilación. Sirve la carpeta con un servidor HTTP:
+Para probar la vista previa web no hace falta compilar. Sirve la carpeta con un servidor HTTP:
 
 ```sh
 python3 -m http.server 8080
@@ -25,7 +25,13 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 - Ajustes por sección, visibilidad de calendarios, historial, exportación JSON y persistencia local.
 - Manifest y caché de la interfaz para instalación web en navegadores compatibles.
 
-## Conexión de Google (v0.2.0)
+## Aplicación Android (v0.3.0)
+
+El objetivo principal ahora es un APK instalable para Android. La aplicación usa Capacitor con los recursos ya incluidos en el paquete y autorización nativa de Google Play Services. El proyecto de Google Cloud creado anteriormente se conserva; OAuth de Android se configura con nombre de paquete y SHA-1 del certificado de firma. GitHub Pages permanece como vista previa.
+
+Consulta [la guía Android](docs/ANDROID.md) para compilar, firmar y configurar Google. Las pruebas automatizadas no sustituyen la prueba en el teléfono.
+
+## Conexión de Google para la vista previa web (v0.2.0)
 
 1. Crea un proyecto de Google Cloud y habilita Google Calendar API.
 2. En Google Auth Platform configura Branding, Audience (External, Testing, tu cuenta como usuario de prueba) y Data Access: `https://www.googleapis.com/auth/calendar.calendarlist.readonly` y `https://www.googleapis.com/auth/calendar.events.readonly`.
@@ -64,7 +70,7 @@ Fundido, desenfoque y desplazamiento de 3 px en 230 ms al cambiar entre pestaña
 npm test
 ```
 
-Se prueban los algoritmos de fechas, recurrencias, coincidencias, prioridad y validación, además de un smoke test de la lógica de interfaz mediante un DOM simulado. Las pruebas de navegador, accesibilidad real, motor de diseño, gestos táctiles, rendimiento y PWA aún deben ejecutarse en Android. No hay compilación de dependencias necesaria.
+Se prueban los algoritmos de fechas, recurrencias, coincidencias, prioridad y validación, además de un smoke test de la lógica de interfaz mediante un DOM simulado. Las pruebas de navegador, accesibilidad real, motor de diseño, gestos táctiles, rendimiento y PWA aún deben ejecutarse en Android. La vista previa web no necesita compilar; Android utiliza Gradle.
 
 ## Pendientes de integración
 

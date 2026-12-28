@@ -106,3 +106,31 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("close");click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
  assert.equal(state().googleMode,false);assert.equal(state().events.length,demoCount);assert.match(root.innerHTML,/Restablecer ejemplos/);
 });
+
+test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async()=>{
+ let authCalls=0;
+ globalThis.Capacitor={
+   isNativePlatform:()=>true,getPlatform:()=>"android",
+   Plugins:{LumaGoogle:{authorize:async()=>{authCalls++;return {accessToken:"android_mock_token",expiresIn:2700}}}}
+ };
+ // Authorization must never try to initialize the web OAuth client inside the APK.
+ globalThis.google=undefined;
+ await import("../app.js?android=1");
+ const before=state().events.length;
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});
+ assert.match(root.innerHTML,/Seleccionar cuenta de Google/);
+ assert.doesNotMatch(root.innerHTML,/ID de cliente OAuth|origen https/);
+ click("google-authorize");
+ await new Promise(resolve=>setTimeout(resolve,25));
+ assert.equal(authCalls,1);
+ assert.match(root.innerHTML,/Conectado · solo lectura/);
+ assert.equal(state().events.length,before);
+ assert.doesNotMatch(store.get("luma-demo-v1"),/android_mock_token|Evento remoto visible/);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+ assert.equal(state().googleMode,false);
+ assert.equal(window.lumaNativeBack(),true);
+ assert.match(root.innerHTML,/Mis calendarios/);
+ assert.equal(window.lumaNativeBack(),true);
+ assert.match(root.innerHTML,/month-card/);
+ assert.equal(window.lumaNativeBack(),false);
+});

@@ -6,3 +6,10 @@ node_modules/
 luma-datos-locales.json
 playwright-report/
 test-results/
+android/
+android-web/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12

@@ -1,0 +1,50 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-native/**'
+      - 'scripts/**'
+      - 'capacitor.config.json'
+      - 'package*.json'
+      - 'app.js'
+      - 'calendar.js'
+      - 'google-calendar.js'
+      - 'index.html'
+      - 'styles.css'
+      - 'assets/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install dependencies and test
+        run: npm ci && npm test
+      - name: Prepare native project
+        run: npm run android:sync
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile Android release without signing
+        working-directory: android
+        run: bash gradlew --no-daemon assembleRelease
+      - name: Upload unsigned release (sign privately before installation)
+        uses: actions/upload-artifact@v4
+        with:
+          name: luma-android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 30

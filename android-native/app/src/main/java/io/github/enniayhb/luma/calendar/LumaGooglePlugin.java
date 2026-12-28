@@ -1,0 +1,14 @@
+package io.github.enniayhb.luma.calendar;
+
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "LumaGoogle")
+public class LumaGooglePlugin extends Plugin {
+    @PluginMethod
+    public void authorize(PluginCall call) {
+        getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).startGoogleAuthorization(call));
+    }
+}
