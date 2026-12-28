@@ -208,3 +208,19 @@ html:has(.week-screen),body:has(.week-screen){height:100dvh;min-height:0;overflo
 .welcome-note strong{color:var(--accent-strong)}
 .welcome-actions{margin-top:6px}
 .welcome .brand-icon{width:100px;height:100px;box-shadow:none}
+
+/* First welcome: a compact, expressive emblem, with the same pastel palette used
+   throughout the calendar. Four soft shapes echo the calendar's colored blocks. */
+.welcome{padding:clamp(18px,4vh,35px) 26px;background:radial-gradient(ellipse at 8% 8%,#e9bccb55,transparent 51%),radial-gradient(ellipse at 92% 42%,#bed5e83c,transparent 45%),radial-gradient(ellipse at 18% 94%,#b9cbb64d,transparent 44%),var(--bg)}
+.welcome-emblem{width:202px;height:145px;position:relative;display:grid;place-items:center;isolation:isolate}
+.welcome-petal{position:absolute;z-index:-1;border-radius:30px;display:block}
+.petal-pink{width:77px;height:65px;left:6px;top:13px;background:#e9bccb;transform:rotate(-17deg);opacity:.85}
+.petal-blue{width:71px;height:67px;right:7px;top:3px;background:#bed5e8;transform:rotate(13deg);opacity:.85}
+.petal-green{width:83px;height:52px;left:15px;bottom:5px;background:#b9cbb6;transform:rotate(14deg);opacity:.85}
+.petal-lilac{width:64px;height:72px;right:9px;bottom:3px;background:#cec2e4;transform:rotate(-12deg);opacity:.85}
+.welcome-emblem .brand-icon{width:108px;height:108px;border-radius:29px;box-shadow:0 5px 22px #342b3a16;border:1px solid #ffffff80}
+.welcome-inner h1{max-width:320px;font-size:clamp(1.8rem,7.7vw,2.35rem);font-weight:700;line-height:1.15}
+.welcome-intro{max-width:310px;line-height:1.64;color:var(--sub)}
+.welcome-note{background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:var(--line);border-radius:22px;padding:15px 18px}
+.welcome-note span{margin-top:8px}
+@media(max-height:620px){.welcome-emblem{height:118px;transform:scale(.86)}.welcome-inner{gap:11px}}

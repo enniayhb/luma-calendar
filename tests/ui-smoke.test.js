@@ -16,7 +16,7 @@ const change=(dataset,value,type="text",checked=false,name="")=>handlers.change(
 const input=(dataset,value,id="")=>handlers.input({target:{dataset,value,id,type:"text"}});
 test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences",async()=>{
  await import("../app.js");
- assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.match(root.innerHTML,/ANNIE/);
+ assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.match(root.innerHTML,/ANNIE/);assert.match(root.innerHTML,/welcome-emblem/);assert.doesNotMatch(root.innerHTML,/código libre/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
  // Header is only for month/year navigation. Leap-day clamp and cancellation.
  click("choose-day",{day:"2024-01-31"});click("pick-year");

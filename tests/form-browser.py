@@ -31,6 +31,9 @@ with sync_playwright() as p:
  page.goto(url)
  assert page.locator('#luma-splash').count()==1
  assert page.get_by_text('ANNIE',exact=True).is_visible()
+ assert page.get_by_text('Tu calendario, tu agenda y tus eventos',exact=False).is_visible()
+ assert page.locator('.welcome-emblem .welcome-petal').count()==4
+ assert page.get_by_text('código libre',exact=False).count()==0
  page.locator('#luma-splash').wait_for(state='detached')
  page.locator('[data-action="start-demo"]').click()
  # Week fits a mobile screen; only the time grid scrolls. Event opens a sheet.
