@@ -1,7 +1,7 @@
 import {ICONS} from "./assets/icons.js";
-import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.3.1";
+import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.4.0";
 
-import {SCOPES,validClientId,readSnapshot} from "./google-calendar.js?v=0.3.1";
+import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent,mapEvent,validClientId,readSnapshot} from "./google-calendar.js?v=0.4.0";
 
 const nativeAndroid=globalThis.Capacitor?.isNativePlatform?.()===true&&globalThis.Capacitor?.getPlatform?.()==="android";
 const nativeGoogle=()=>globalThis.Capacitor?.Plugins?.LumaGoogle;
@@ -19,9 +19,11 @@ const demoData={events:Array.isArray(saved.events)?saved.events:sampleEvents(tod
 const googleData={events:[],calendars:[],tags:demoData.tags,prefs:demoData.prefs,recent:[],onboarded:true};
 let data=saved.googleMode?googleData:demoData;
 if(saved.googleMode)demoData.onboarded=true;
-const googleSession={clientId:validClientId(saved.googleClientId)?saved.googleClientId:"",clientInput:validClientId(saved.googleClientId)?saved.googleClientId:"",token:null,expires:0,loadingIdentity:false,authorizing:false,identityError:"",busy:false,error:"",warnings:[],range:null,lastSync:null,account:"",customCalendars:{},generation:0};
+const googleSession={clientId:validClientId(saved.googleClientId)?saved.googleClientId:"",clientInput:validClientId(saved.googleClientId)?saved.googleClientId:"",token:null,canWrite:false,expires:0,loadingIdentity:false,authorizing:false,identityError:"",busy:false,error:"",warnings:[],range:null,lastSync:null,account:"",customCalendars:{},generation:0};
 const inGoogle=()=>data===googleData;
 const isAuthorized=()=>!!googleSession.token&&Date.now()<googleSession.expires;
+const writableCalendars=()=>inGoogle()?data.calendars.filter(canWriteCalendar):data.calendars;
+const canCreateGoogle=()=>isAuthorized()&&googleSession.canWrite&&writableCalendars().length>0;
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify({...demoData,googleMode:inGoogle(),googleClientId:googleSession.clientId}));return true}catch{notify("No se pudieron guardar los cambios en el dispositivo.");return false}}
 // Honor an existing explicit reduced-motion choice. Otherwise enable the transitions Ennia requested.
 data.prefs.motionMode=["on","auto","reduced"].includes(saved.prefs?.motionMode)?saved.prefs.motionMode:(saved.prefs?.reducedMotion?"reduced":"on");
@@ -67,7 +69,7 @@ function googleStatus(){
  if(googleSession.busy)return "Consultando Google Calendar…";
  if(!isAuthorized())return googleSession.lastSync?"Sesión vencida · datos de la última consulta":"Conecta tu cuenta";
  if(googleSession.error)return "No se pudo actualizar";
- return googleSession.lastSync?"Conectado · solo lectura":"Conectado";
+ return googleSession.lastSync?(googleSession.canWrite?"Conectado · creación activa":"Conectado · solo lectura"):"Conectado";
 }
 function googleDiagnostics(){
  const warnings=googleSession.warnings;
@@ -78,7 +80,10 @@ function googleDiagnostics(){
 function googlePanel(){
  const g=googleSession,live=inGoogle(),ready=!!globalThis.google?.accounts?.oauth2;
  const details=live&&g.lastSync?`<p><strong>${esc(g.account)}</strong><br>${data.calendars.length} calendarios · ${data.events.length} eventos<br><small>Última consulta: ${esc(new Date(g.lastSync).toLocaleString("es-MX"))}</small></p>${g.range?`<small>Periodo consultado: ${esc(fmt(g.range.from))} – ${esc(fmt(g.range.to))}</small>`:""}`:"";
- return `<div class="setting-group google-panel"><div class="setting-block"><strong>${esc(googleStatus())}</strong><p>Consulta tus calendarios y eventos reales sin modificarlos. Los ejemplos se mantienen separados.</p>${details}${g.error?`<div class="inline-error">${esc(g.error)}</div>`:""}${g.identityError?`<div class="inline-error">${esc(g.identityError)}</div>`:""}${!isAuthorized()?nativeAndroid?`<button class="primary full" data-action="google-authorize" ${g.authorizing||g.busy?"disabled":""}>${icon("cloud")} ${g.authorizing?"Autorizando…":"Seleccionar cuenta de Google"}</button><small>Se abrirá la selección de cuentas de Android. Luma solicita solamente permisos de lectura.</small>`:`<label class="form-field">ID de cliente OAuth de Google<input id="google-client-input" autocomplete="off" spellcheck="false" data-google-client value="${esc(g.clientInput)}" placeholder="…apps.googleusercontent.com"></label><button class="outline-btn full" data-action="save-google-client">Guardar ID de cliente</button><button class="primary full" data-action="google-authorize" ${!g.clientId||!ready||g.busy?"disabled":""}>${icon("cloud")} ${g.loadingIdentity?"Preparando Google…":"Autorizar cuenta"}</button><small>En Google Cloud autoriza el origen https://enniayhb.github.io. No ingreses un secreto de cliente ni tu contraseña aquí.</small>`:`<button class="primary full" data-action="google-refresh" ${g.busy?"disabled":""}>${icon("refresh-cw")} Actualizar calendarios</button>`}${live?`<button class="quiet-btn full" data-action="google-disconnect">Volver a la demostración</button>`:""}</div></div>`;
+ const disabled=g.authorizing||g.busy||(!nativeAndroid&&(!g.clientId||!ready))?"disabled":"";
+ const clientField=!nativeAndroid&&!isAuthorized()?`<label class="form-field">ID de cliente OAuth de Google<input id="google-client-input" autocomplete="off" spellcheck="false" data-google-client value="${esc(g.clientInput)}" placeholder="…apps.googleusercontent.com"></label><button class="outline-btn full" data-action="save-google-client">Guardar ID de cliente</button><small>Usa el cliente web con origen https://enniayhb.github.io. No introduzcas secretos ni contraseñas.</small>`:"";
+ const connect=!isAuthorized()?`<button class="primary full" data-action="google-authorize" ${disabled}>${icon("cloud")} ${g.authorizing?"Autorizando…":nativeAndroid?"Seleccionar cuenta de Google":"Autorizar cuenta"}</button><small>Google solicitará permisos para consultar y crear eventos.</small><button class="quiet-btn full" data-action="google-authorize-read" ${disabled}>Conectar solo para lectura</button>`:`<button class="primary full" data-action="google-refresh" ${g.busy?"disabled":""}>${icon("refresh-cw")} Actualizar calendarios</button>${!g.canWrite?`<button class="outline-btn full" data-action="google-authorize" ${disabled}>Habilitar creación de eventos</button>`:!writableCalendars().length?'<small>No hay calendarios con permiso de escritura.</small>':""}`;
+ return `<div class="setting-group google-panel"><div class="setting-block"><strong>${esc(googleStatus())}</strong><p>Consulta y, con tu autorización, añade eventos a Google Calendar. Los ejemplos se mantienen separados.</p>${details}${g.error?`<div class="inline-error">${esc(g.error)}</div>`:""}${g.identityError?`<div class="inline-error">${esc(g.identityError)}</div>`:""}${clientField}${connect}${live?`<button class="quiet-btn full" data-action="google-disconnect">Volver a la demostración</button>`:""}</div></div>`;
 }
 function loadIdentity(){
  if(nativeAndroid)return;
@@ -102,43 +107,43 @@ function saveGoogleClient(){
 function redrawGoogle(){
  if(state.modal==="google")renderOverlays();else render();
 }
-async function acceptGoogleToken(generation,token,expiresIn){
+async function acceptGoogleToken(generation,token,expiresIn,canWrite=false){
  const g=googleSession;
  if(generation!==g.generation)return;
- g.token=token;g.expires=Date.now()+Math.max(0,(Number(expiresIn)||3600)-30)*1000;
+ g.token=token;g.canWrite=canWrite;g.expires=Date.now()+Math.max(0,(Number(expiresIn)||3600)-30)*1000;
  // Switch only after consent, with no previous account data or mixed demo events.
  googleData.events=[];googleData.calendars=[];googleData.recent=[];g.range=null;g.lastSync=null;g.account="";g.customCalendars={};g.warnings=[];g.error="";
  data=googleData;demoData.onboarded=true;state.tab="calendar";state.settings=null;state.modal=null;state.sub=null;state.selected=null;state.day=today();state.filterCalendars=null;state.filterTags=[];state.searchCalendar="all";state.searchTag="";state.search="";persist();
  await refreshGoogle(true);
 }
-async function authorizeNative(){
+async function authorizeNative(write=true){
  const g=googleSession;
  if(g.authorizing||g.busy)return;
  const bridge=nativeGoogle();
  if(!bridge?.authorize){g.error="La integración de Google para Android no está disponible en esta compilación.";redrawGoogle();return;}
  const generation=++g.generation;g.authorizing=true;g.error="";redrawGoogle();
  try{
-  const result=await bridge.authorize();
+  const result=await bridge.authorize({write});
   if(generation!==g.generation)return;
   if(!result?.accessToken)throw new Error("Google no devolvió una autorización válida.");
-  await acceptGoogleToken(generation,result.accessToken,result.expiresIn);
+  await acceptGoogleToken(generation,result.accessToken,result.expiresIn,result.canWrite===true);
  }catch(error){
   if(generation===g.generation)g.error=error?.message||"No se pudo autorizar Google desde Android.";
  }finally{
   if(generation===g.generation){g.authorizing=false;redrawGoogle();}
  }
 }
-function authorizeGoogle(){
- if(nativeAndroid){void authorizeNative();return;}
+function authorizeGoogle(write=true){
+ if(nativeAndroid){void authorizeNative(write);return;}
  const g=googleSession,oauth=globalThis.google?.accounts?.oauth2;
  if(!g.clientId||!oauth){notify("Guarda el ID de cliente y espera a que cargue Google.");return}
  const generation=++g.generation;
  try{
-  const client=oauth.initTokenClient({client_id:g.clientId,scope:SCOPES.join(" "),include_granted_scopes:false,
+  const client=oauth.initTokenClient({client_id:g.clientId,scope:(write?WRITE_SCOPES:SCOPES).join(" "),include_granted_scopes:false,
    callback:async r=>{
     if(generation!==g.generation)return;
-    if(r.error||!r.access_token||!oauth.hasGrantedAllScopes(r,...SCOPES)){g.error="No se concedieron todos los permisos de lectura. Puedes volver a intentarlo.";redrawGoogle();return}
-    await acceptGoogleToken(generation,r.access_token,r.expires_in);
+    if(r.error||!r.access_token||!(oauth.hasGrantedAllScopes(r,...SCOPES)||oauth.hasGrantedAllScopes(r,...WRITE_SCOPES))){g.error="No se concedieron todos los permisos de lectura. Puedes volver a intentarlo.";redrawGoogle();return}
+    await acceptGoogleToken(generation,r.access_token,r.expires_in,oauth.hasGrantedAllScopes(r,...WRITE_SCOPES));
    },
    error_callback:()=>{if(generation!==g.generation)return;g.error="No se abrió la autorización. Abre Luma directamente en Chrome y permite la ventana de Google.";redrawGoogle();}
   });
@@ -153,7 +158,7 @@ function requestedGoogleRange(){
 function coversGoogleRange(from,to){return !!googleSession.range&&googleSession.range.from<=from&&googleSession.range.to>=to}
 async function refreshGoogle(initial=false){
  const g=googleSession;
- if(!inGoogle()||g.busy)return;
+ if(!inGoogle()||g.busy||state.googleSaving)return;
  if(!isAuthorized()){g.token=null;g.error="Vuelve a autorizar Google para actualizar.";render();return}
  const generation=g.generation,token=g.token,[start,end]=requestedGoogleRange();
  const from=initial?addDays(today(),-365):coversGoogleRange(start,end)?g.range.from:addDays(start,-31);
@@ -182,7 +187,7 @@ function setCalendarPreference(id,key,value){
  if(inGoogle())googleSession.customCalendars[id]={...(googleSession.customCalendars[id]||{}),[key]:value};else persist();
 }
 function disconnectGoogle(){
- const g=googleSession;g.generation++;g.authorizing=false;g.token=null;g.expires=0;g.busy=false;g.error="";g.warnings=[];g.range=null;g.lastSync=null;g.account="";g.customCalendars={};
+ const g=googleSession;g.generation++;g.authorizing=false;g.token=null;g.canWrite=false;g.expires=0;g.busy=false;g.error="";g.warnings=[];g.range=null;g.lastSync=null;g.account="";g.customCalendars={};
  googleData.events=[];googleData.calendars=[];googleData.recent=[];data=demoData;state.modal=null;state.sub=null;state.selected=null;state.filterCalendars=null;state.filterTags=[];state.searchCalendar="all";state.searchTag="";state.search="";state.settings="google";state.tab="settings";persist();render();notify("Cuenta desconectada de Luma.");
 }
 function modeStatus(){
@@ -226,7 +231,7 @@ function renderMonth(){
  html+="</div>";const dayEvents=events.filter(e=>occursOn(e,state.day)),conflicts=timedConflictIds(dayEvents,state.day,state.day);
  return html+`<div class="section-heading"><div><h2>${weekday(state.day)}, ${fmt(state.day)}</h2><p>${dayEvents.length} ${dayEvents.length===1?"evento":"eventos"}</p></div>${newButton()}</div>${conflictNotice(conflicts,"este día",state.day,state.day)}<div class="event-list">${dayEvents.length?dayEvents.map(e=>eventCard(e,{conflict:conflicts.has(e.occurrenceId)})).join(""):empty("calendar-check","No hay eventos para este día.")}</div>`
 }
-function newButton(){if(inGoogle())return "";return btn("new",icon("plus"),"","create-btn","Crear evento")}
+function newButton(){if(inGoogle()&&!canCreateGoogle())return "";return btn("new",icon("plus"),inGoogle()&&googleSession.busy?"disabled":"","create-btn","Crear evento")}
 function empty(ic,txt){return `<div class="empty">${icon(ic)}<p>${esc(txt)}</p></div>`}
 function timeline(){
  const week=state.view==="week",days=week?Array.from({length:7},(_,i)=>addDays(weekStart(state.day,+data.prefs.firstDay),i)):[state.day],events=getOccs(days[0],days.at(-1)),rowH={compact:31,normal:44,wide:60}[data.prefs.density]||44,px=rowH/60,now=new Date(),todayStr=today();
@@ -350,7 +355,7 @@ function renderSettings(){
  else if(s==="search")html=`<div class="setting-group">${toggle("history","Guardar historial")}${toggle("rememberSearchFilters","Conservar últimos filtros")}<div class="setting-block"><button class="outline-btn" data-action="clear-history">Borrar búsquedas recientes</button></div></div>`;
  else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">Los recordatorios se guardan en los eventos de prueba. Las notificaciones reales se conectarán con Google Calendar en una siguiente etapa.</p>`;
  else if(s==="google")html=googlePanel()+googleDiagnostics()+(!inGoogle()?`<div class="setting-group"><div class="setting-block"><strong>Datos de demostración</strong><p class="muted">Tus ejemplos y eventos locales permanecen separados.</p><button class="outline-btn" data-action="reset-demo">Restablecer ejemplos</button></div></div>`:"");
- else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.3.1 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. La conexión de Google es de solo lectura durante esta primera prueba. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
+ else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.4.0 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Puedes consultar y crear eventos en Google Calendar. La edición y eliminación aún no están disponibles. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
  return settingHeader(title)+html
 }
 function render({reset=false,preserveTimeline=true,animate=false}={}){
@@ -366,10 +371,13 @@ function render({reset=false,preserveTimeline=true,animate=false}={}){
 }
 function newDraft(ds=state.day,time=null){
  const start=time||"09:00",m=minutes(start),endM=Math.min(m+60,1440);
- return {id:uid(),title:"",calendarId:data.calendars.find(c=>c.visible)?.id||"school",icon:"",startDate:ds,endDate:endM===1440?addDays(ds,1):ds,startTime:start,endTime:endM===1440?"00:00":asTime(endM),allDay:false,priority:"normal",location:"",description:"",repeat:"none",reminders:data.prefs.defaultReminder==="none"?[]:[Number(data.prefs.defaultReminder)],tags:[],exceptions:[],until:"",interval:1,link:""}
+ return {id:uid(),title:"",calendarId:writableCalendars().find(c=>c.visible)?.id||writableCalendars()[0]?.id||"school",icon:"",startDate:ds,endDate:endM===1440?addDays(ds,1):ds,startTime:start,endTime:endM===1440?"00:00":asTime(endM),allDay:false,priority:"normal",location:"",description:"",repeat:"none",reminders:data.prefs.defaultReminder==="none"?[]:[Number(data.prefs.defaultReminder)],tags:[],exceptions:[],until:"",interval:1,link:""}
 }
 function startForm(e=null,ds=state.day,time=null){
- if(inGoogle()){notify("La conexión de Google es de solo lectura por ahora.");return}
+ if(inGoogle()&&e){notify("La edición de eventos de Google todavía no está disponible.");return}
+ if(inGoogle()&&!canCreateGoogle()){state.modal="google";loadIdentity();renderOverlays();return}
+ if(inGoogle()&&googleSession.busy){notify("Espera a que termine la actualización.");return}
+ state.googleCreateId=inGoogle()?newGoogleEventId():null;state.googleAttempt=null;state.googleSaving=false;
  state.source=e;state.draft=e?clone(e):newDraft(ds,time);state.originalDraft=JSON.stringify(state.draft);state.formMore=false;state.error="";state.modal="form";state.sub=null;state.pending=null;renderOverlays();
 }
 function modalHeader(name,close="close"){return `<div class="sheet-header"><h2>${esc(name)}</h2>${btn(close,icon("x"),"","icon-button","Cerrar")}</div>`}
@@ -389,18 +397,18 @@ function detailContent(e){
  const info=(ic,label,value)=>value?`<div class="detail-row">${icon(ic)}<div>${label?`<small>${label}</small>`:""}<span>${esc(value)}</span></div></div>`:"";
  const repeats={daily:"Cada día",weekly:"Cada semana",monthly:"Cada mes",yearly:"Cada año"};
  const conflicts=e.allDay?[]:getOccs(e.startDate,e.endDate,false).filter(other=>other.occurrenceId!==e.occurrenceId&&overlapWith(e,other));
- return `${state.conflictContext?btn("back-conflicts",icon("arrow-left")+" Coincidencias","","quiet-btn small","Volver a coincidencias"):""}<div class="detail-title"><div><span class="eyebrow">${esc(getCal(e.calendarId).name)}</span><h2>${esc(e.title)}</h2></div><span class="detail-icon" style="${colorStyle(e)}">${icon(eIcon(e))}</span></div>${conflicts.length?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(e.startDate)}" data-to="${esc(e.endDate)}" data-scope="all" data-occ="${esc(e.occurrenceId)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>Coincide con ${esc(conflicts.map(other=>other.title+" ("+timing(other)+")").join("; "))}.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:""}<div class="detail-rows">${info("calendar-days","Fecha",rangeText(e)+" "+date(e.startDate).getFullYear())}${info("clock","Horario",timing(e)+" · "+duration(e))}${info("map-pin","Ubicación",e.location)}${info("align-left","Descripción",e.description)}${info("bell","Recordatorios",e.reminders?.length?e.reminders.map(n=>n===1440?"1 día antes":n+" min antes").join(", "):"")}${info("repeat","Recurrencia",e.googleRecurringId?"Evento recurrente de Google":repeats[e.repeat])}${e.allDay?info("flag","Prioridad visual",{high:"Alta",normal:"Normal",low:"Baja"}[e.priority]||"Normal"):""}${info("link","Enlace",e.link)}${e.tags?.length?`<div class="detail-row">${icon("tags")}<div><small>Etiquetas</small><div class="chips">${e.tags.map(t=>`<span class="chip selected">${esc(t)}</span>`).join("")}</div></div></div>`:""}</div>${inGoogle()?'<p class="muted google-readonly-note">Evento de Google · solo lectura durante esta prueba.</p>':`<div class="detail-actions">${btn("delete-event",icon("trash2")+" Eliminar","","danger-btn")}${btn("edit-event",icon("pencil")+" Editar evento","","primary")}</div>`}`
+ return `${state.conflictContext?btn("back-conflicts",icon("arrow-left")+" Coincidencias","","quiet-btn small","Volver a coincidencias"):""}<div class="detail-title"><div><span class="eyebrow">${esc(getCal(e.calendarId).name)}</span><h2>${esc(e.title)}</h2></div><span class="detail-icon" style="${colorStyle(e)}">${icon(eIcon(e))}</span></div>${conflicts.length?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(e.startDate)}" data-to="${esc(e.endDate)}" data-scope="all" data-occ="${esc(e.occurrenceId)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>Coincide con ${esc(conflicts.map(other=>other.title+" ("+timing(other)+")").join("; "))}.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:""}<div class="detail-rows">${info("calendar-days","Fecha",rangeText(e)+" "+date(e.startDate).getFullYear())}${info("clock","Horario",timing(e)+" · "+duration(e))}${info("map-pin","Ubicación",e.location)}${info("align-left","Descripción",e.description)}${info("bell","Recordatorios",e.reminders?.length?e.reminders.map(n=>n===1440?"1 día antes":n+" min antes").join(", "):"")}${info("repeat","Recurrencia",e.googleRecurringId?"Evento recurrente de Google":repeats[e.repeat])}${e.allDay?info("flag","Prioridad visual",{high:"Alta",normal:"Normal",low:"Baja"}[e.priority]||"Normal"):""}${info("link","Enlace",e.link)}${e.tags?.length?`<div class="detail-row">${icon("tags")}<div><small>Etiquetas</small><div class="chips">${e.tags.map(t=>`<span class="chip selected">${esc(t)}</span>`).join("")}</div></div></div>`:""}</div>${inGoogle()?'<p class="muted google-readonly-note">Evento de Google · edición y eliminación aún no disponibles.</p>':`<div class="detail-actions">${btn("delete-event",icon("trash2")+" Eliminar","","danger-btn")}${btn("edit-event",icon("pencil")+" Editar evento","","primary")}</div>`}`
 }
 function field(name,label,type="text",placeholder=""){return `<label class="form-field"><span>${esc(label)}</span><input type="${type}" data-field="${name}" value="${esc(state.draft[name]||"")}" placeholder="${esc(placeholder)}"></label>`}
 function formContent(){
  const d=state.draft,c=getCal(d.calendarId);let tags=[...new Set([...data.tags,...(d.tags||[])])];
- return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event">Guardar</button></header><div class="form-body">${state.error?`<div class="inline-error" role="alert">${esc(state.error)}</div>`:""}
- <div class="form-group title-group"><div class="title-input"><input data-field="title" value="${esc(d.title)}" placeholder="Nombre del evento" aria-label="Nombre del evento"><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
- <div class="form-group"><label class="form-field">Calendario<select data-field="calendarId">${data.calendars.map(c=>option(c.id,c.name,d.calendarId)).join("")}</select></label><label class="pref-field"><strong>Todo el día</strong><input class="toggle" type="checkbox" data-field="allDay" ${d.allDay?"checked":""}></label><div class="two-cols">${field("startDate","Inicio","date")}${field("endDate","Fin","date")}${!d.allDay?field("startTime","Hora de inicio","time")+field("endTime","Hora de fin","time"):""}</div>${d.allDay?`<div class="priority-block"><strong>Prioridad visual</strong><div class="segments">${[["high","Alta"],["normal","Normal"],["low","Baja"]].map(([v,n])=>`<button class="${d.priority===v?"active":""}" data-action="priority" data-value="${v}">${n}</button>`).join("")}</div></div>`:""}</div>
+ return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body">${state.error?`<div class="inline-error" role="alert">${esc(state.error)}</div>`:""}
+ <div ${state.googleSaving||state.googleAttempt?"inert":""} class="form-fields"><div class="form-group title-group"><div class="title-input"><input data-field="title" value="${esc(d.title)}" placeholder="Nombre del evento" aria-label="Nombre del evento"><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
+ <div class="form-group"><label class="form-field">Calendario<select data-field="calendarId">${writableCalendars().map(c=>option(c.id,c.name,d.calendarId)).join("")}</select></label><label class="pref-field"><strong>Todo el día</strong><input class="toggle" type="checkbox" data-field="allDay" ${d.allDay?"checked":""}></label><div class="two-cols">${field("startDate","Inicio","date")}${field("endDate","Fin","date")}${!d.allDay?field("startTime","Hora de inicio","time")+field("endTime","Hora de fin","time"):""}</div>${d.allDay?`<div class="priority-block"><strong>Prioridad visual</strong><div class="segments">${[["high","Alta"],["normal","Normal"],["low","Baja"]].map(([v,n])=>`<button class="${d.priority===v?"active":""}" data-action="priority" data-value="${v}">${n}</button>`).join("")}</div></div>`:""}</div>
  <div class="form-group">${field("location","Ubicación","text","Añadir ubicación")}<label class="form-field">Descripción<textarea data-field="description" placeholder="Añadir descripción" rows="3">${esc(d.description)}</textarea></label></div>
  <div class="form-group"><div class="section-heading compact-heading"><strong>${icon("tags")} Etiquetas</strong><small>${d.tags?.length||0} seleccionadas</small></div><div class="chips">${tags.map(t=>`<button class="chip ${d.tags?.includes(t)?"selected":""}" data-action="toggle-tag" data-tag="${esc(t)}">${d.tags?.includes(t)?icon("check"):""}${esc(t)}</button>`).join("")}<button class="chip add-chip" data-action="new-tag">${icon("plus")} Añadir etiqueta</button></div><div class="divider"></div><small>Etiquetas seleccionadas</small><div class="chips">${d.tags?.length?d.tags.map(t=>`<button class="chip selected remove-chip" data-action="toggle-tag" data-tag="${esc(t)}">${esc(t)}${icon("x")}</button>`).join(""):'<span class="muted">Ninguna etiqueta seleccionada.</span>'}</div></div>
  <button class="more-options" data-action="form-more">${icon("sliders-horizontal")} Más opciones ${icon(state.formMore?"chevron-up":"chevron-down")}</button>
- ${state.formMore?`<div class="form-group"><label class="form-field">Repetir<select data-field="repeat">${[["none","No repetir"],["daily","Cada día"],["weekly","Cada semana"],["monthly","Cada mes"],["yearly","Cada año"]].map(([v,n])=>option(v,n,d.repeat)).join("")}</select></label>${d.repeat!=="none"?field("until","Repetir hasta (opcional)","date"):""}<div class="section-heading compact-heading"><strong>Recordatorios</strong>${btn("add-reminder",icon("plus"),"","icon-button","Añadir recordatorio")}</div>${(d.reminders||[]).map((n,i)=>`<div class="reminder-row"><select aria-label="Recordatorio ${i+1}" data-reminder="${i}">${[5,10,15,30,60,120,1440,2880].map(v=>option(String(v),v>=1440?v/1440+" día(s) antes":v+" min antes",String(n))).join("")}</select>${btn("remove-reminder",icon("x"),'data-index="'+i+'"',"icon-button","Eliminar recordatorio")}</div>`).join("")}${field("link","Enlace","url","https://...")}</div>`:""}</div>`
+ ${state.formMore?`<div class="form-group"><label class="form-field">Repetir<select data-field="repeat">${[["none","No repetir"],["daily","Cada día"],["weekly","Cada semana"],["monthly","Cada mes"],["yearly","Cada año"]].map(([v,n])=>option(v,n,d.repeat)).join("")}</select></label>${d.repeat!=="none"?field("until","Repetir hasta (opcional)","date"):""}<div class="section-heading compact-heading"><strong>Recordatorios</strong>${btn("add-reminder",icon("plus"),"","icon-button","Añadir recordatorio")}</div>${(d.reminders||[]).map((n,i)=>`<div class="reminder-row"><select aria-label="Recordatorio ${i+1}" data-reminder="${i}">${[5,10,15,30,60,120,1440,2880].map(v=>option(String(v),v>=1440?v/1440+" día(s) antes":v+" min antes",String(n))).join("")}</select>${btn("remove-reminder",icon("x"),'data-index="'+i+'"',"icon-button","Eliminar recordatorio")}</div>`).join("")}${field("link","Enlace","url","https://...")}</div>`:""}</div></div>`
 }
 function filtersContent(){return modalHeader("Filtrar eventos")+`<div class="sheet-body"><h3>Calendarios</h3>${data.calendars.map(c=>`<label class="filter-option"><span class="color-dot" style="background:${safeColor(c.color)}"></span><span>${esc(c.name)}</span><input type="checkbox" data-filter-cal="${esc(c.id)}" ${!state.filterCalendars||state.filterCalendars.includes(c.id)?"checked":""}></label>`).join("")}<h3>Etiquetas</h3><div class="chips">${allTags().map(t=>`<button class="chip ${state.filterTags.includes(t)?"selected":""}" data-action="filter-tag" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div><div class="detail-actions"><button class="quiet-btn" data-action="reset-filters">Restablecer</button><button class="primary" data-action="close">Listo</button></div></div>`;}
 function subContent(){
@@ -432,7 +440,9 @@ function preserveForm(fn){const f=document.querySelector(".form-body");let pos=f
 function closeModal(){state.modal=null;state.conflictContext=null;state.sub=null;state.error="";renderOverlays()}
 function cleanDraft(d){const e=clone(d);delete e.sourceId;delete e.occurrenceId;delete e.occurrenceKey;delete e.minuteStart;delete e.minuteEnd;delete e.lane;delete e.laneCount;delete e.overlap;e.title=e.title.trim();e.tags=[...new Set(e.tags||[])];e.reminders=[...new Set(e.reminders||[])];if(e.repeat==="none")e.until="";return e}
 function saveDraft(allowConflict=false){
- if(inGoogle())return notify("La conexión de Google es de solo lectura.");
+ if(state.googleSaving)return;
+ if(inGoogle()&&state.googleAttempt){void saveGoogleDraft();return}
+ if(inGoogle()&&!canCreateGoogle()){state.error="Vuelve a conectar Google con permiso de creación.";renderOverlays();return}
  const d=state.draft;state.error=validateEvent(d);if(state.error){renderOverlays();return}
  if(!d.allDay&&!allowConflict){
   const all=getOccs(d.startDate,d.endDate,false).filter(e=>!(state.source&&e.sourceId===state.source.sourceId&&e.occurrenceKey===state.source.occurrenceKey));
@@ -440,7 +450,36 @@ function saveDraft(allowConflict=false){
  }
  state.sub=null;
  if(state.source?.repeat&&state.source.repeat!=="none"){state.sub={type:"scope",operation:"edit"};renderOverlays();return}
+ if(inGoogle()){void saveGoogleDraft();return}
  applySave("all")
+}
+async function saveGoogleDraft(){
+ if(state.googleSaving||!inGoogle()||!isAuthorized()||!googleSession.canWrite)return;
+ const d=state.draft,cal=data.calendars.find(c=>c.id===d.calendarId);
+ if(!canWriteCalendar(cal)){state.error="Selecciona un calendario donde puedas crear eventos.";renderOverlays();return}
+ let attempt=state.googleAttempt;
+ try{attempt=attempt||{calId:cal.id,body:serializeGoogleEvent(cleanDraft(d),state.googleCreateId)};}
+ catch(e){state.error=e.message;renderOverlays();return}
+ state.googleSaving=true;state.error="";state.sub=null;renderOverlays();
+ let result;
+ try{result=await insertGoogleEvent(googleSession.token,attempt.calId,attempt.body);}
+ catch(e){
+  state.googleSaving=false;
+  if(e.uncertain||state.googleAttempt)state.googleAttempt=attempt;
+  state.error=e.message||"No se pudo guardar el evento.";
+  if(e.status===401){googleSession.token=null;state.error+=" Sal del formulario y autoriza nuevamente."}
+  renderOverlays();return;
+ }
+ state.googleSaving=false;state.googleAttempt=null;
+ const event=mapEvent(result,attempt.calId);
+ if(event)googleData.events=[...googleData.events.filter(e=>e.id!==event.id),event];
+ state.day=d.startDate;state.tab="calendar";state.selected=null;state.modal=null;state.sub=null;state.draft=null;state.source=null;
+ state.filterCalendars=null;state.filterTags=[];
+ const target=data.calendars.find(c=>c.id===attempt.calId);if(target&&!target.visible)setCalendarPreference(target.id,"visible",true);
+ render();notify("Evento guardado en Google Calendar.");
+ await refreshGoogle(false);
+ if(googleSession.error)notify("Guardado en Google. No se pudo actualizar la vista.");
+ else notify("Evento guardado en Google Calendar.");
 }
 function applySave(scope){
  let d=cleanDraft(state.draft),src=state.source;
@@ -460,7 +499,7 @@ function applySave(scope){
  persist();state.modal=null;state.sub=null;state.draft=null;state.source=null;state.selected=null;notify("Evento guardado en la demostración.");render()
 }
 function askDelete(){
- if(inGoogle())return notify("La conexión de Google es de solo lectura.");
+ if(inGoogle())return notify("Eliminar eventos de Google todavía no está disponible.");
  const e=getOcc(state.detailId);if(!e)return closeModal();
  if(e.repeat!=="none"){state.sub={type:"scope",operation:"delete",event:e};renderOverlays()}
  else{state.sub={type:"confirm",title:"Eliminar evento",text:"¿Quieres eliminar «"+e.title+"»? Este cambio afecta a la demostración local.",button:"Eliminar",danger:true,callback:()=>deleteOccurrence(e,"all")};renderOverlays()}
@@ -501,11 +540,14 @@ document.addEventListener("click",ev=>{
  }
  ev.preventDefault();
  const a=b.dataset.action,v=b.dataset.value;
+ if(state.googleSaving)return;
+ if(state.googleAttempt&&state.modal==="form"&&!["save-event","cancel-form","confirm-sub","close-sub"].includes(a))return;
  switch(a){
  case "start-demo":if(inGoogle()){disconnectGoogle();break}data.onboarded=true;persist();state.modal=null;render({reset:true,animate:true});break;
  case "connect-google":state.modal="google";loadIdentity();renderOverlays();break;
  case "save-google-client":saveGoogleClient();break;
- case "google-authorize":authorizeGoogle();break;
+ case "google-authorize":authorizeGoogle(true);break;
+ case "google-authorize-read":authorizeGoogle(false);break;
  case "google-refresh":refreshGoogle();break;
  case "google-settings":state.tab="settings";state.settings="google";state.modal=null;state.sub=null;loadIdentity();render({reset:true,animate:true});break;
  case "google-disconnect":disconnectGoogle();break;
@@ -527,7 +569,7 @@ document.addEventListener("click",ev=>{
  case "close-sub":preserveForm(()=>{state.sub=null});break;
  case "edit-event":startForm(getOcc(state.detailId));break;
  case "delete-event":askDelete();break;
- case "cancel-form":if(JSON.stringify(state.draft)===state.originalDraft){closeModal()}else{preserveForm(()=>{state.sub={type:"confirm",title:"Descartar cambios",text:"Los cambios no guardados se perderán.",button:"Descartar",danger:true,callback:()=>{state.modal=null;state.sub=null;state.draft=null;renderOverlays()}}})}break;
+ case "cancel-form":if(JSON.stringify(state.draft)===state.originalDraft){closeModal()}else{preserveForm(()=>{state.sub={type:"confirm",title:"Descartar cambios",text:state.googleAttempt?"Google podría haber guardado el evento. Comprueba tu calendario antes de crearlo otra vez.":"Los cambios no guardados se perderán.",button:"Descartar",danger:true,callback:()=>{state.modal=null;state.sub=null;state.draft=null;state.googleAttempt=null;renderOverlays()}}})}break;
  case "save-event":saveDraft();break;
  case "save-despite":saveDraft(true);break;
  case "scope":{const {operation,event}=state.sub;const scope=v;if(operation==="delete"){state.sub={type:"confirm",title:"Eliminar evento recurrente",text:scope==="all"?"Se eliminará toda la serie.":scope==="future"?"Se eliminarán este evento y los siguientes.":"Se eliminará esta ocurrencia.",button:"Eliminar",danger:true,callback:()=>deleteOccurrence(event,scope)};renderOverlays()}else applySave(scope);break;}
@@ -543,7 +585,7 @@ document.addEventListener("click",ev=>{
  case "manage-tag-add":state.tagInput="";state.sub={type:"tag",manage:true};renderOverlays();break;
  case "manage-tag-edit":state.tagInput=b.dataset.tag;state.sub={type:"tag",manage:true,old:b.dataset.tag};renderOverlays();break;
  case "manage-tag-delete":{let n=b.dataset.tag;state.sub={type:"confirm",title:"Eliminar etiqueta del catálogo",text:"Los eventos que ya utilizan esta etiqueta la conservarán.",button:"Eliminar",danger:true,callback:()=>{data.tags=data.tags.filter(t=>t!==n);persist();render()}};renderOverlays();break;}
- case "add-reminder":preserveForm(()=>state.draft.reminders=[...(state.draft.reminders||[]),30]);break;
+ case "add-reminder":if(inGoogle()&&state.draft.reminders.length>=5){notify("Google admite hasta cinco recordatorios.");break}preserveForm(()=>state.draft.reminders=[...(state.draft.reminders||[]),30]);break;
  case "remove-reminder":preserveForm(()=>state.draft.reminders.splice(Number(b.dataset.index),1));break;
  case "filters":state.modal="filters";renderOverlays();break;
  case "filter-tag":state.filterTags=toggleArray(state.filterTags,b.dataset.tag);render();break;
@@ -603,7 +645,7 @@ document.addEventListener("change",ev=>{
 document.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&e.target.id==="search-input"){saveRecent();e.target.blur()}
  if(e.key==="Enter"&&e.target.id==="new-tag-input"){e.preventDefault();addTag()}
- if(e.key==="Escape"){if(state.sub){state.sub=null;renderOverlays()}else if(state.modal==="form"){document.querySelector('[data-action="cancel-form"]')?.click()}else if(state.modal)closeModal()}
+ if(e.key==="Escape"&&!state.googleSaving){if(state.sub){state.sub=null;renderOverlays()}else if(state.modal==="form"){document.querySelector('[data-action="cancel-form"]')?.click()}else if(state.modal)closeModal()}
 });
 let touch=null;
 document.addEventListener("touchstart",e=>{touch=null;if(e.touches.length===1&&state.tab==="calendar"&&!state.modal&&e.target.closest("#calendar-view"))touch={x:e.touches[0].clientX,y:e.touches[0].clientY}}, {passive:true});
@@ -616,6 +658,7 @@ if(!nativeAndroid&&"serviceWorker" in navigator&&location.protocol!=="file:")win
 
 // Route Android back through the same navigation and unsaved-form protection as the UI.
 if(nativeAndroid)window.lumaNativeBack=()=>{
+ if(state.googleSaving)return true;
  if(state.sub){state.sub=null;renderOverlays();return true}
  if(state.modal==="form"){document.querySelector('[data-action="cancel-form"]')?.click();return true}
  if(state.modal){closeModal();return true}

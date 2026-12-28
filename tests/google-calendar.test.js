@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validClientId,mapCalendar,mapEvent,listCalendars,listEvents,readSnapshot,SCOPES} from "../google-calendar.js";
+import {validClientId,mapCalendar,mapEvent,listCalendars,listEvents,readSnapshot,SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent} from "../google-calendar.js";
 test("cliente OAuth web válido y permisos exclusivamente de lectura",()=>{
  assert.equal(validClientId("123-example.apps.googleusercontent.com"),true);
  assert.equal(validClientId("client-secret"),false);
@@ -35,4 +35,19 @@ test("error de un calendario produce aviso, token vencido interrumpe consulta",a
  const mock=async(url)=>({ok:!String(url).includes("/events"),status:403,json:async()=>({items:[{id:"a",summary:"Compartido",accessRole:"reader"}]})});
  const s=await readSnapshot("fake","2027-01-01","2027-01-10",{fetcher:mock});assert.deepEqual(s.warnings,["Compartido"]);
  await assert.rejects(listCalendars("fake",async()=>({ok:false,status:401})),{status:401});
+});
+
+test("creación respeta permisos, fecha inclusiva, metadatos y recurrencia",()=>{
+ assert.equal(WRITE_SCOPES[1],"https://www.googleapis.com/auth/calendar.events");
+ assert.equal(canWriteCalendar({accessRole:"owner"}),true);assert.equal(canWriteCalendar({accessRole:"reader"}),false);
+ const id=newGoogleEventId();
+ const body=serializeGoogleEvent({title:"Feria",allDay:true,startDate:"2027-01-11",endDate:"2027-01-14",repeat:"weekly",until:"2027-02-01",tags:["Cultural"],icon:"book-open",priority:"high",reminders:[30],link:"https://example.com"},id);
+ assert.match(id,/^[0-9a-f]{32}$/);assert.deepEqual(body.end,{date:"2027-01-15"});assert.equal(body.recurrence[0],"RRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20270201");assert.equal(body.extendedProperties.private.lumaTags,'["Cultural"]');assert.equal(mapEvent(body,"cal").link,"https://example.com");
+});
+test("creación recupera una respuesta perdida sin duplicar el evento",async()=>{
+ const id="abcde12345",body={id,extendedProperties:{private:{lumaCreateId:id}}};let posts=0,gets=0;
+ const mock=async(url,opts)=>{if(opts.method==="POST"){posts++;throw new Error("conexión perdida")}gets++;assert.match(String(url),new RegExp(id+"$"));return {ok:true,json:async()=>body};};
+ assert.deepEqual(await insertGoogleEvent("fake","cal",body,mock),body);assert.equal(posts,1);assert.equal(gets,1);
+ await assert.rejects(insertGoogleEvent("fake","cal",body,async()=>({ok:false,status:503})),{uncertain:true});
+ await assert.rejects(insertGoogleEvent("fake","cal",body,async()=>({ok:false,status:403})),{status:403});
 });

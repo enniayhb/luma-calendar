@@ -86,7 +86,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  // Exercise the real-mode UI with an entirely mocked GIS and Calendar API.
  const demoCount=state().events.length,when=state().events.find(e=>e.id==="demo-6").startDate;
  let authPromise;
- globalThis.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient(config){return {requestAccessToken(){authPromise=config.callback({access_token:"mock_token_only",expires_in:3600})}}}}}};
+ globalThis.google={accounts:{oauth2:{hasGrantedAllScopes:(_r,...scopes)=>scopes.every(s=>s.endsWith(".readonly")),initTokenClient(config){return {requestAccessToken(){authPromise=config.callback({access_token:"mock_token_only",expires_in:3600})}}}}}};
  globalThis.fetch=async url=>{
   const u=new URL(url);
   const items=u.pathname.endsWith("calendarList")?[{id:"fake-calendar",summary:"Google de prueba",primary:true,selected:true,accessRole:"owner",backgroundColor:"#aabbcc"}]:[{id:"mock-event",summary:"Evento remoto simulado",start:{date:when},end:{date:when}} ,{id:"real-2",summary:"Evento remoto visible",start:{date:when},end:{date:state().events.find(e=>e.id==="demo-3").endDate}}];
@@ -95,13 +95,13 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("tab",{tab:"settings"});click("setting",{setting:"google"});
  assert.match(root.innerHTML,/ID de cliente OAuth/);
  nodes.set("#google-client-input",{value:"123-example.apps.googleusercontent.com",dataset:{googleClient:""}});
- click("save-google-client");click("google-authorize");await authPromise;
+ click("save-google-client");click("google-authorize-read");await authPromise;
  assert.match(root.innerHTML,/Conectado · solo lectura/);
  assert.ok(state().googleMode);assert.equal(state().events.length,demoCount);
  assert.doesNotMatch(store.get("luma-demo-v1"),/mock_token_only|Evento remoto visible|fake-calendar/);
  click("choose-day",{day:when});assert.match(root.innerHTML,/Evento remoto visible/);
  assert.doesNotMatch(root.innerHTML,/data-action="new"/);
- click("details",{occ:JSON.stringify(["fake-calendar","real-2"])+"@"+when});assert.match(overlays.innerHTML,/solo lectura durante esta prueba/);
+ click("details",{occ:JSON.stringify(["fake-calendar","real-2"])+"@"+when});assert.match(overlays.innerHTML,/edición y eliminación aún no disponibles/);
  assert.doesNotMatch(overlays.innerHTML,/data-action="edit-event"/);
  click("close");click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
  assert.equal(state().googleMode,false);assert.equal(state().events.length,demoCount);assert.match(root.innerHTML,/Restablecer ejemplos/);
@@ -184,4 +184,34 @@ test("selección sobre un evento: cápsula del mismo tamaño de la barra, sin co
  assert.match(css,/\.date-range-layer\{[^}]*top:2px[^}]*height:var\(--date-range-height,31px\)/);
  assert.match(css,/\.dates-row\{--date-range-height:29px\}/);
  assert.match(css,/\.day-cell\.selected\.on-range \.day-num\{position:relative;background:transparent;[^}]*box-shadow:none/);
+});
+
+
+test("Android: permiso de escritura, destino editable y creación confirmada en Google",async()=>{
+ let requestedWrite,posts=0,savedEvent;
+ globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{authorize:async ({write})=>{requestedWrite=write;return {accessToken:"write_mock",expiresIn:2700,canWrite:write}}}}};
+ globalThis.fetch=async(url,opts)=>{
+  const u=new URL(url);
+  if(u.pathname.endsWith("calendarList"))return {ok:true,json:async()=>({items:[
+   {id:"owner-cal",summary:"Personal",primary:true,accessRole:"owner"},
+   {id:"read-cal",summary:"Solo consulta",accessRole:"reader"}
+  ]})};
+  if(opts.method==="POST"){
+   posts++;assert.match(u.pathname,/owner-cal/);savedEvent=JSON.parse(opts.body);return {ok:true,json:async()=>savedEvent};
+  }
+  return {ok:true,json:async()=>({items:u.pathname.includes("owner-cal")&&savedEvent?[savedEvent]:[]})};
+ };
+ await import("../app.js?android=write");
+ const before=state().events.length;
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-authorize");
+ await new Promise(r=>setTimeout(r,25));
+ assert.equal(requestedWrite,true);assert.match(root.innerHTML,/creación activa/);assert.match(root.innerHTML,/data-action="new"/);
+ click("new");assert.match(overlays.innerHTML,/Personal/);assert.doesNotMatch(overlays.innerHTML,/Solo consulta/);
+ input({field:"title"},"Evento nuevo real simulado");
+ change({field:"allDay"},"","checkbox",true);click("priority",{value:"high"});click("toggle-tag",{tag:"Académico"});
+ click("save-event");click("save-event");
+ await new Promise(r=>setTimeout(r,30));
+ assert.equal(posts,1);assert.equal(savedEvent.summary,"Evento nuevo real simulado");assert.equal(savedEvent.extendedProperties.private.lumaPriority,"high");assert.match(root.innerHTML,/Evento nuevo real simulado/);
+ assert.equal(state().events.length,before);assert.doesNotMatch(store.get("luma-demo-v1"),/write_mock|Evento nuevo real simulado/);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
 });

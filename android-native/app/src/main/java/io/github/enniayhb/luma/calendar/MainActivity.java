@@ -29,6 +29,10 @@ public class MainActivity extends BridgeActivity {
         new Scope("https://www.googleapis.com/auth/calendar.events.readonly")
     );
 
+    private static final List<Scope> WRITE_SCOPES = Arrays.asList(
+        SCOPES.get(0), new Scope("https://www.googleapis.com/auth/calendar.events")
+    );
+
     private final ActivityResultLauncher<Intent> accountPicker =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onAccountPicked);
     private final ActivityResultLauncher<IntentSenderRequest> consentPicker =
@@ -78,7 +82,7 @@ public class MainActivity extends BridgeActivity {
         }
         AuthorizationRequest request = AuthorizationRequest.builder()
             .setAccount(new Account(name, type))
-            .setRequestedScopes(SCOPES)
+            .setRequestedScopes(Boolean.TRUE.equals(pendingAuthorization.getBoolean("write", false)) ? WRITE_SCOPES : SCOPES)
             .build();
         Identity.getAuthorizationClient(this).authorize(request)
             .addOnSuccessListener(this, resultAuth -> {
@@ -110,15 +114,18 @@ public class MainActivity extends BridgeActivity {
     private void complete(AuthorizationResult result) {
         if (pendingAuthorization == null) return;
         String token = result.getAccessToken();
-        if (token == null || token.isEmpty() ||
-            !result.getGrantedScopes().containsAll(Arrays.asList(
-                SCOPES.get(0).getScopeUri(), SCOPES.get(1).getScopeUri()))) {
+        boolean canWrite = result.getGrantedScopes().containsAll(Arrays.asList(
+            WRITE_SCOPES.get(0).getScopeUri(), WRITE_SCOPES.get(1).getScopeUri()));
+        boolean canRead = result.getGrantedScopes().containsAll(Arrays.asList(
+            SCOPES.get(0).getScopeUri(), SCOPES.get(1).getScopeUri()));
+        if (token == null || token.isEmpty() || (!canRead && !canWrite)) {
             fail("No se concedieron todos los permisos de lectura.");
             return;
         }
         JSObject response = new JSObject();
         response.put("accessToken", token);
         response.put("expiresIn", 2700);
+        response.put("canWrite", canWrite);
         PluginCall call = pendingAuthorization;
         pendingAuthorization = null;
         call.resolve(response);

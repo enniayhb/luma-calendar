@@ -1,6 +1,6 @@
 # Luma Calendar — v0.3.1 (Android y vista previa web)
 
-Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de solo lectura a Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. no se envían ejemplos a Google, ni se modifican calendarios reales. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
+Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de lectura y creación a Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. no se envían ejemplos a Google, ni se modifican eventos reales existentes. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
 
 ## Probar
 
@@ -16,7 +16,7 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 
 ## Funciones presentes
 
-- Bienvenida con modo demostración y conexión opcional de solo lectura a Google.
+- Bienvenida con modo demostración y conexión opcional a Google.
 - Dock flotante adaptado al teléfono, tema claro/oscuro/automático, fondo configurable y colores pastel.
 - Calendario mensual con puntos o puntos y tres carriles de prioridad de día completo, incluidos intervalos que atraviesan semanas.
 - Vista semanal de siete columnas y diaria con escala horaria desplazable, bloques proporcionales, selección y detalles; intervalos libres y marcas de coincidencia.
@@ -89,3 +89,12 @@ Los eventos de muestra no constituyen una agenda real. No subir credenciales, da
 ## Créditos
 
 Tipografía Manrope (OFL) e iconos Lucide (ISC/MIT), incluidos localmente con sus licencias en assets/. El icono de aplicación es un gráfico original.
+
+
+## v0.4.0 — creación en Google y transición ligera
+
+- Fundido de 210 ms y desplazamiento de 4 px, sin desenfoque del contenido; el dock conserva su vidrio.
+- OAuth Android y web solicitan `calendar.events` para crear eventos, además de `calendar.calendarlist.readonly`; sigue disponible la conexión de solo lectura. El usuario debe conceder los permisos.
+- Solo se ofrecen calendarios con acceso de propietario o escritor. Se envían inicio, fin, recurrencia básica, recordatorios, descripción, ubicación, icono, etiquetas, prioridad visual y enlace. El ID de evento se conserva al reintentar una respuesta incierta dentro del formulario.
+- La creación espera confirmación de Google. No se editan ni eliminan eventos existentes de Google, ni se trasladan ejemplos a la cuenta real.
+- Para actualizar permisos, añade el nuevo alcance en Google Auth Platform → Acceso a los datos y autoriza de nuevo. No hace falta crear otro cliente Android.

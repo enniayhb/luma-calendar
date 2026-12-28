@@ -1,9 +1,12 @@
-// Google Calendar read-only adapter. No secrets, tokens, or event contents are persisted here.
-import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.3.1";
+// Google Calendar adapter: read and explicitly create events. No secrets, tokens, or event contents are persisted here.
+import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.4.0";
 export const SCOPES=[
  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
  "https://www.googleapis.com/auth/calendar.events.readonly"
 ];
+export const WRITE_SCOPES=[SCOPES[0],"https://www.googleapis.com/auth/calendar.events"];
+export const canWriteCalendar=c=>!!c&&["owner","writer"].includes(c.accessRole);
+export const newGoogleEventId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 export const validClientId=s=>typeof s==="string"&&/^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(s.trim());
 const api="https://www.googleapis.com/calendar/v3";
 const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -62,7 +65,7 @@ export function mapEvent(g,calId){
  const p=g.extendedProperties?.private||{};
  let tags=[];try{const x=JSON.parse(p.lumaTags||"[]");if(Array.isArray(x))tags=x.filter(t=>typeof t==="string").slice(0,50)}catch{}
  const icon=ICON_CATALOG.includes(p.lumaIcon)?p.lumaIcon:"";
- return {id:JSON.stringify([calId,g.id]),calendarId:calId,title:g.summary||"Sin título",description:g.description||"",location:g.location||"",link:g.htmlLink||"",startDate:start.date,endDate:end.date,startTime:start.time,endTime:end.time,allDay,repeat:"none",priority:["high","normal","low"].includes(p.lumaPriority)?p.lumaPriority:"normal",tags,icon,reminders:g.reminders?.overrides?.map(r=>r.minutes).filter(Number.isFinite)||[],exceptions:[],until:"",interval:1,googleId:g.id,googleRecurringId:g.recurringEventId||null,googleEtag:g.etag||null,google:true};
+ return {id:JSON.stringify([calId,g.id]),calendarId:calId,title:g.summary||"Sin título",description:g.description||"",location:g.location||"",link:p.lumaLink||g.htmlLink||"",startDate:start.date,endDate:end.date,startTime:start.time,endTime:end.time,allDay,repeat:"none",priority:["high","normal","low"].includes(p.lumaPriority)?p.lumaPriority:"normal",tags,icon,reminders:g.reminders?.overrides?.map(r=>r.minutes).filter(Number.isFinite)||[],exceptions:[],until:"",interval:1,googleId:g.id,googleRecurringId:g.recurringEventId||null,googleEtag:g.etag||null,google:true};
 }
 export async function readSnapshot(token,from,to,{fetcher=fetch,custom={}}={}){
  const raw=await listCalendars(token,fetcher);
@@ -81,4 +84,46 @@ export async function readSnapshot(token,from,to,{fetcher=fetch,custom={}}={}){
   }
  }
  return {calendars,events:[...events.values()],warnings,account:calendars.find(c=>c.primary)?.name||"Cuenta de Google",accountId:calendars.find(c=>c.primary)?.id||null,from,to};
+}
+
+// Keep the same Google event ID on every retry; never blindly add a second event.
+export function serializeGoogleEvent(d,id){
+ if(!/^[a-v0-9]{5,1024}$/.test(id))throw new Error("Identificador de evento inválido.");
+ const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||"")&&!Number.isNaN(+new Date(s+"T00:00:00"))&&iso(new Date(s+"T00:00:00"))===s;
+ if(!d.title?.trim()||!validDate(d.startDate)||!validDate(d.endDate)||d.endDate<d.startDate)throw new Error("Revisa el nombre y las fechas del evento.");
+ const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const stamp=(ds,t)=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t||""))throw new Error("Revisa las horas del evento.");return new Date(ds+"T"+t+":00").toISOString()};
+ const start=d.allDay?{date:d.startDate}:{dateTime:stamp(d.startDate,d.startTime),timeZone:tz};
+ const end=d.allDay?{date:addDays(d.endDate,1)}:{dateTime:stamp(d.endDate,d.endTime),timeZone:tz};
+ if(!d.allDay&&end.dateTime<=start.dateTime)throw new Error("La hora final debe ser posterior al inicio.");
+ const priv={lumaCreateId:id,lumaTags:JSON.stringify([...new Set(d.tags||[])]),lumaIcon:d.icon||"",lumaPriority:d.priority||"normal",lumaLink:d.link||""};
+ if((d.tags||[]).length>50||Object.values(priv).some(v=>new TextEncoder().encode(v).length>1024))throw new Error("Las etiquetas o el enlace son demasiado largos para Google Calendar.");
+ const reminders=[...new Set(d.reminders||[])];
+ if(reminders.length>5||reminders.some(n=>!Number.isInteger(n)||n<0||n>40320))throw new Error("Google Calendar admite hasta cinco recordatorios válidos.");
+ const body={id,summary:d.title.trim(),description:d.description||"",location:d.location||"",start,end,extendedProperties:{private:priv},reminders:{useDefault:false,overrides:reminders.map(minutes=>({method:"popup",minutes}))}};
+ if(d.repeat&&d.repeat!=="none"){
+  const freq={daily:"DAILY",weekly:"WEEKLY",monthly:"MONTHLY",yearly:"YEARLY"}[d.repeat];
+  const interval=Number(d.interval||1);
+  if(!freq||!Number.isInteger(interval)||interval<1)throw new Error("Revisa la frecuencia de repetición.");
+  let rule="RRULE:FREQ="+freq+";INTERVAL="+interval;
+  if(d.until){if(!validDate(d.until)||d.until<d.startDate)throw new Error("La repetición debe terminar después del inicio.");rule+=";UNTIL="+(d.allDay?d.until.replace(/-/g,""):new Date(d.until+"T23:59:59").toISOString().replace(/[-:]/g,"").replace(".000Z","Z"));}
+  body.recurrence=[rule];
+ }
+ return body;
+}
+export async function insertGoogleEvent(token,calId,body,fetcher=fetch){
+ const path="/calendars/"+encodeURIComponent(calId)+"/events";
+ let failure;
+ try{
+  const res=await fetcher(new URL(api+path+"?sendUpdates=none"),{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
+  if(res.ok){const result=await res.json();if(result.id===body.id&&result.status!=="cancelled")return result;throw new Error("Respuesta inesperada");}
+  if(res.status!==409&&res.status<500&&res.status!==408&&res.status!==429)throw new GoogleCalendarError(res.status,res.status===401?"Tu autorización venció. Descarta el formulario y vuelve a conectar Google.":res.status===403?"Google no permite crear en este calendario. Revisa el permiso de escritura.":res.status===404?"El calendario ya no está disponible.": "Google rechazó el evento ("+res.status+"). Revisa los datos.");
+  failure=res.status;
+ }catch(e){if(e instanceof GoogleCalendarError)throw e;failure=0;}
+ try{
+  const existing=await request(path+"/"+encodeURIComponent(body.id),token,{},fetcher);
+  if(existing.id===body.id&&existing.status!=="cancelled"&&existing.extendedProperties?.private?.lumaCreateId===body.id)return existing;
+ }catch{}
+ const error=new GoogleCalendarError(failure,"No pudimos confirmar si Google guardó el evento. Reintenta con el mismo identificador para evitar duplicados.");
+ error.uncertain=true;throw error;
 }

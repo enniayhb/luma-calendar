@@ -1,5 +1,5 @@
-const CACHE="luma-demo-v3.1";
-const FILES=["./","./index.html","./styles.css?v=0.3.1","./app.js?v=0.3.1","./calendar.js?v=0.3.1","./google-calendar.js?v=0.3.1","./manifest.webmanifest","./assets/icons.js","./assets/icon-192.png","./assets/icon-512.png","./assets/Manrope_400Regular.ttf","./assets/Manrope_700Bold.ttf"];
+const CACHE="luma-demo-v4.0";
+const FILES=["./","./index.html","./styles.css?v=0.4.0","./app.js?v=0.4.0","./calendar.js?v=0.4.0","./google-calendar.js?v=0.4.0","./manifest.webmanifest","./assets/icons.js","./assets/icon-192.png","./assets/icon-512.png","./assets/Manrope_400Regular.ttf","./assets/Manrope_700Bold.ttf"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("luma-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||new URL(e.request.url).origin!==self.location.origin)return;e.respondWith(fetch(e.request,{cache:"no-cache"}).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return res}).catch(async()=>await caches.match(e.request)||(e.request.mode==="navigate"?await caches.match("./index.html"):Response.error())))});
