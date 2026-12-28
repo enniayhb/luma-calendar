@@ -8,7 +8,7 @@ const root=node(),overlays=node(),toast=node();nodes.set("#app",root);nodes.set(
 globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
 globalThis.document={querySelector(s){if(nodes.has(s))return nodes.get(s);if(s==="#timeline-scroll"&&root.innerHTML.includes('id="timeline-scroll"'))return node();if(s==="#search-results"){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)}return null},documentElement:node(),body:node(),addEventListener:(event,fn)=>{handlers[event]=fn}};
 let osReduced=true;
-globalThis.window={scrollY:0,scrollTo(){},addEventListener(){},matchMedia(){return {matches:osReduced}}};
+globalThis.window={scrollY:0,scrollTo(x,y){this.scrollY=y},addEventListener(){},matchMedia(){return {matches:osReduced}}};
 Object.defineProperty(globalThis,"navigator",{value:{},configurable:true});globalThis.location={protocol:"http:"};
 const state=()=>JSON.parse(store.get("luma-demo-v1")||"{}");
 const click=(action,extra={})=>handlers.click({target:{closest:sel=>sel==="[data-action]"?{dataset:{action,...extra}}:null},preventDefault(){}});
@@ -133,4 +133,41 @@ test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async(
  assert.equal(window.lumaNativeBack(),true);
  assert.match(root.innerHTML,/month-card/);
  assert.equal(window.lumaNativeBack(),false);
+ // New session with a limited calendar and a readable all-day event.
+ const day=state().events.find(e=>e.id==="demo-6").startDate;
+ const limitedName="Calendario con disponibilidad de prueba";
+ globalThis.fetch=async url=>{
+  const u=new URL(url);
+  if(u.pathname.endsWith("calendarList"))return {ok:true,json:async()=>({items:[
+   {id:"readable",summary:"Lectura de prueba",primary:true,accessRole:"owner"},
+   {id:"busy-only",summary:limitedName,accessRole:"freeBusyReader"}
+  ]})};
+  return {ok:true,json:async()=>({items:[{id:"all-day",summary:"Evento de día completo QA",start:{date:day},end:{date:new Date(new Date(day+"T12:00:00Z").getTime()+86400000).toISOString().slice(0,10)}}]})};
+ };
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-authorize");
+ await new Promise(resolve=>setTimeout(resolve,25));
+ assert.match(root.innerHTML,/Conectado · solo lectura/);
+ assert.doesNotMatch(root.innerHTML,/Consulta parcial|Calendarios con acceso limitado|Calendario con disponibilidad de prueba/);
+ click("view",{view:"month"});click("choose-day",{day});
+ assert.match(root.innerHTML,/class="day-cell [^"]*selected[^"]*on-range[^"]*"[^>]*data-day="[^"]+"/);
+ assert.match(root.innerHTML,/class="day-range"/);
+ assert.match(root.innerHTML,/aria-current="date"/);
+ window.scrollY=230;
+ handlers.touchstart({target:{closest:()=>true},touches:[{clientX:300,clientY:200}]});
+ handlers.touchend({changedTouches:[{clientX:100,clientY:202}]});
+ assert.equal(window.scrollY,230);
+ click("previous");assert.equal(window.scrollY,230);
+ handlers.touchstart({target:{closest:()=>true},touches:[{clientX:300,clientY:200}]});
+ handlers.touchcancel();
+ handlers.touchend({changedTouches:[{clientX:100,clientY:202}]});
+ assert.equal(window.scrollY,230);
+ click("tab",{tab:"agenda"});assert.doesNotMatch(root.innerHTML,/Calendarios con acceso limitado|Calendario con disponibilidad de prueba/);
+ click("tab",{tab:"search"});assert.doesNotMatch(root.innerHTML,/Calendarios con acceso limitado|Consulta parcial/);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});
+ assert.match(root.innerHTML,/<details class="google-diagnostics">/);
+ assert.match(root.innerHTML,/Calendarios con acceso limitado/);
+ assert.match(root.innerHTML,/1 calendario/);
+ assert.match(root.innerHTML,/Calendario con disponibilidad de prueba \(solo disponibilidad\)/);
+ click("google-disconnect");
+ assert.doesNotMatch(root.innerHTML,/Calendarios con acceso limitado/);
 });

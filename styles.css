@@ -97,8 +97,24 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 .google-status{justify-content:flex-end}
 .google-status-button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--sub);font-size:.68rem;line-height:1.25}
 .google-status-button .icon{width:14px;height:14px}
-.google-sync-warning{margin:0 0 12px;overflow-wrap:anywhere}
 .google-panel .setting-block{gap:11px}
 .google-panel input{width:100%;font-size:.77rem}
 .google-panel p,.google-panel small{overflow-wrap:anywhere}
 .google-readonly-note{margin-top:13px}
+
+/* Access notices belong only to Google Calendar settings. */
+.google-diagnostics summary{list-style:none;display:flex;align-items:center;gap:11px;padding:14px;cursor:pointer;min-height:54px}
+.google-diagnostics summary::-webkit-details-marker{display:none}
+.google-diagnostics-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.google-diagnostics-heading strong{font-size:.85rem}
+.google-diagnostics-heading small{color:var(--sub);font-size:.73rem}
+.google-diagnostics-chevron{width:16px;height:16px;color:var(--sub);transition:transform .2s ease}
+.google-diagnostics[open] .google-diagnostics-chevron{transform:rotate(180deg)}
+.google-diagnostics-content{border-top:1px solid var(--line);padding:12px 15px 15px;color:var(--sub);font-size:.8rem;line-height:1.55;overflow-wrap:anywhere}
+.google-diagnostics-content p{margin:0 0 10px}
+.google-diagnostics-content ul{padding:0;margin:0;list-style:none}
+.google-diagnostics-content li{padding:9px 0;border-top:1px solid var(--line)}
+
+/* On an all-day range the date's selection is an outline, not a second fill. */
+.day-cell.selected.on-range .day-num{background:transparent;color:var(--text);box-shadow:inset 0 0 0 2px var(--text);font-weight:700;opacity:1}
+.day-cell.today:not(.selected) .day-num{box-shadow:inset 0 0 0 1px var(--accent-strong)}

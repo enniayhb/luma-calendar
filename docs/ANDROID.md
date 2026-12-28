@@ -1,4 +1,4 @@
-# Luma Calendar — Android 0.3.0
+# Luma Calendar — Android 0.3.1
 
 La aplicación original se conserva como vista previa web. El proyecto Android se genera a partir de los mismos componentes mediante Capacitor 7.6.11. La carpeta `android-native/` contiene las personalizaciones nativas versionadas y `scripts/setup-android.mjs` las aplica después de generar el proyecto Android. Las carpetas generadas `android/` y `android-web/` no deben subirse a Git.
 
