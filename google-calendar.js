@@ -115,7 +115,7 @@ export async function insertGoogleEvent(token,calId,body,fetcher=fetch){
  const path="/calendars/"+encodeURIComponent(calId)+"/events";
  let failure;
  try{
-  const res=await fetcher(new URL(api+path+"?sendUpdates=none"),{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
+  const res=await fetcher(new URL(api+path),{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
   if(res.ok){const result=await res.json();if(result.id===body.id&&result.status!=="cancelled")return result;throw new Error("Respuesta inesperada");}
   if(res.status!==409&&res.status<500&&res.status!==408&&res.status!==429)throw new GoogleCalendarError(res.status,res.status===401?"Tu autorización venció. Descarta el formulario y vuelve a conectar Google.":res.status===403?"Google no permite crear en este calendario. Revisa el permiso de escritura.":res.status===404?"El calendario ya no está disponible.": "Google rechazó el evento ("+res.status+"). Revisa los datos.");
   failure=res.status;
