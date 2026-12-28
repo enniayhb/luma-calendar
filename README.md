@@ -1,6 +1,6 @@
-# Luma Calendar — v0.1.4 (demostración)
+# Luma Calendar — v0.2.0 (lectura de Google Calendar)
 
-Calendario móvil original, pensado para orientación vertical. Esta versión inicial es un prototipo funcional local con eventos exclusivamente ficticios. No solicita permisos, no inicia sesión con Google y no accede a calendarios reales.
+Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de solo lectura a Google Calendar. El usuario debe configurar su propio cliente OAuth web; no se envían ejemplos a Google, ni se modifican calendarios reales. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
 
 ## Probar
 
@@ -16,7 +16,7 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 
 ## Funciones presentes
 
-- Bienvenida con modo demostración y datos ficticios, sin conexión real a Google.
+- Bienvenida con modo demostración y conexión opcional de solo lectura a Google.
 - Dock flotante adaptado al teléfono, tema claro/oscuro/automático, fondo configurable y colores pastel.
 - Calendario mensual con puntos o puntos y tres carriles de prioridad de día completo, incluidos intervalos que atraviesan semanas.
 - Vista semanal de siete columnas y diaria con escala horaria desplazable, bloques proporcionales, selección y detalles; intervalos libres y marcas de coincidencia.
@@ -24,6 +24,17 @@ No abras index.html directamente mediante file://: utiliza HTTP o la versión au
 - CRUD local de eventos, iconos, etiquetas reutilizables o de uso único, prioridades, recurrencias básicas, excepciones y recordatorios informativos.
 - Ajustes por sección, visibilidad de calendarios, historial, exportación JSON y persistencia local.
 - Manifest y caché de la interfaz para instalación web en navegadores compatibles.
+
+## Conexión de Google (v0.2.0)
+
+1. Crea un proyecto de Google Cloud y habilita Google Calendar API.
+2. En Google Auth Platform configura Branding, Audience (External, Testing, tu cuenta como usuario de prueba) y Data Access: `https://www.googleapis.com/auth/calendar.calendarlist.readonly` y `https://www.googleapis.com/auth/calendar.events.readonly`.
+3. En Clients crea un OAuth Client ID de tipo Web application. En Authorized JavaScript origins añade `https://enniayhb.github.io` (sin ruta). No se necesitan redirect URIs para el modelo de token en ventana emergente.
+4. Abre Luma en Chrome, Ajustes → Google Calendar. Pega únicamente el ID de cliente que termina en `.apps.googleusercontent.com`, guarda y pulsa Autorizar cuenta. No pegues el secreto del cliente.
+5. Selecciona la cuenta de prueba y concede los permisos de lectura. Luma consulta inicialmente el año anterior y siguiente; al navegar fuera de ese intervalo consulta las fechas solicitadas. Actualiza con el botón de nube o al volver a la pestaña tras dos minutos. Si el token vence o recargas, vuelve a autorizar. Al desconectar se descartan los datos reales en memoria y se recupera la demostración; puedes revocar permisos desde tu cuenta de Google.
+6. La API expande recurrencias, convierte los finales exclusivos de día completo y conserva identificadores compuestos de calendario/evento. Se muestran avisos cuando un calendario no se puede consultar. Los ajustes de calendario para datos reales son locales a la sesión. La escritura real, sincronización incremental en segundo plano y pruebas OAuth reales quedan para una etapa posterior.
+
+Documentación oficial: https://developers.google.com/identity/oauth2/web/guides/use-token-model y https://developers.google.com/workspace/calendar/api/auth.
 
 ## Mejora visual v0.1.4
 

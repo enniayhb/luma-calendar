@@ -83,4 +83,26 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  osReduced=true;change({pref:"motionMode"},"on","select-one");assert.match(root.innerHTML,/screen-arrive/);
  assert.equal(state().prefs.motionMode,"on");
  click("tab",{tab:"calendar"});assert.match(root.innerHTML,/screen-arrive/);
+ // Exercise the real-mode UI with an entirely mocked GIS and Calendar API.
+ const demoCount=state().events.length,when=state().events.find(e=>e.id==="demo-6").startDate;
+ let authPromise;
+ globalThis.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient(config){return {requestAccessToken(){authPromise=config.callback({access_token:"mock_token_only",expires_in:3600})}}}}}};
+ globalThis.fetch=async url=>{
+  const u=new URL(url);
+  const items=u.pathname.endsWith("calendarList")?[{id:"fake-calendar",summary:"Google de prueba",primary:true,selected:true,accessRole:"owner",backgroundColor:"#aabbcc"}]:[{id:"mock-event",summary:"Evento remoto simulado",start:{date:when},end:{date:when}} ,{id:"real-2",summary:"Evento remoto visible",start:{date:when},end:{date:state().events.find(e=>e.id==="demo-3").endDate}}];
+  return {ok:true,json:async()=>({items})};
+ };
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});
+ assert.match(root.innerHTML,/ID de cliente OAuth/);
+ nodes.set("#google-client-input",{value:"123-example.apps.googleusercontent.com",dataset:{googleClient:""}});
+ click("save-google-client");click("google-authorize");await authPromise;
+ assert.match(root.innerHTML,/Conectado · solo lectura/);
+ assert.ok(state().googleMode);assert.equal(state().events.length,demoCount);
+ assert.doesNotMatch(store.get("luma-demo-v1"),/mock_token_only|Evento remoto visible|fake-calendar/);
+ click("choose-day",{day:when});assert.match(root.innerHTML,/Evento remoto visible/);
+ assert.doesNotMatch(root.innerHTML,/data-action="new"/);
+ click("details",{occ:JSON.stringify(["fake-calendar","real-2"])+"@"+when});assert.match(overlays.innerHTML,/solo lectura durante esta prueba/);
+ assert.doesNotMatch(overlays.innerHTML,/data-action="edit-event"/);
+ click("close");click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+ assert.equal(state().googleMode,false);assert.equal(state().events.length,demoCount);assert.match(root.innerHTML,/Restablecer ejemplos/);
 });

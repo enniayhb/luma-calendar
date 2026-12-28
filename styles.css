@@ -92,3 +92,13 @@ input,select,textarea{background:var(--surface-alt);border:1px solid var(--line)
 /* Overlapping weekly blocks have only their event icon; the full accessible name and selection stay intact. */
 .week-event.overlap.overlap-icon-only{padding:1px;gap:0;justify-content:center;align-items:center}
 .week-event.overlap-icon-only>.icon{width:100%;height:100%;max-width:20px;max-height:20px;flex:0 1 auto;color:var(--text);stroke-width:1.8}
+
+/* Auth and synchronization are distinct from the local demonstration. */
+.google-status{justify-content:flex-end}
+.google-status-button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--sub);font-size:.68rem;line-height:1.25}
+.google-status-button .icon{width:14px;height:14px}
+.google-sync-warning{margin:0 0 12px;overflow-wrap:anywhere}
+.google-panel .setting-block{gap:11px}
+.google-panel input{width:100%;font-size:.77rem}
+.google-panel p,.google-panel small{overflow-wrap:anywhere}
+.google-readonly-note{margin-top:13px}
