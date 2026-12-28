@@ -29,7 +29,7 @@ with sync_playwright() as p:
  page.locator('[data-action="view"][data-view="week"]').click()
  assert page.locator('.week-screen').count()==1
  assert page.locator('.week-screen .event-card').count()==0
- assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1")
+ assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1"), page.evaluate("({height:innerHeight,doc:document.documentElement.scrollHeight,body:document.body.scrollHeight,screen:document.querySelector('.week-screen').getBoundingClientRect().toJSON()})")
  grid=page.locator('#timeline-scroll')
  assert grid.evaluate('e=>e.scrollHeight>e.clientHeight && e.clientHeight>100')
  week_event=page.locator('.week-event').first

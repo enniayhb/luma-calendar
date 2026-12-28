@@ -165,3 +165,10 @@ input,textarea { -webkit-user-select:text;user-select:text; }
 .picker-date.selected,.picker-year.selected{background:var(--accent-strong);color:var(--surface);border-color:transparent}
 @media(max-width:340px){.month-year-picker{grid-template-columns:62px minmax(0,1fr);gap:8px}.picker-date{font-size:.8rem}}
 @media(max-width:365px){.week-screen .page-header .create-btn{width:36px;height:36px;min-width:36px}.week-screen .header-actions{gap:4px}.week-screen .header-actions .outline-btn{padding:6px 10px}}
+
+/* Keep weekly navigation inside a fixed viewport, including during transitions.
+   Do not translate a document-height screen beyond the bottom of the viewport. */
+.app-shell:has(.week-screen){height:100dvh;min-height:0;overflow:clip}
+html:has(.week-screen),body:has(.week-screen){height:100dvh;min-height:0;overflow:hidden}
+:root:not([data-motion=reduced]) .week-screen.screen-arrive{animation-name:week-screen-arrive}
+@keyframes week-screen-arrive{from{opacity:.65}to{opacity:1}}
