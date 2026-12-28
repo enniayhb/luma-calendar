@@ -1,7 +1,7 @@
 import {ICONS} from "./assets/icons.js";
-import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.4.0";
+import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.4.1";
 
-import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent,mapEvent,validClientId,readSnapshot} from "./google-calendar.js?v=0.4.0";
+import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,insertGoogleEvent,mapEvent,validClientId,readSnapshot} from "./google-calendar.js?v=0.4.1";
 
 const nativeAndroid=globalThis.Capacitor?.isNativePlatform?.()===true&&globalThis.Capacitor?.getPlatform?.()==="android";
 const nativeGoogle=()=>globalThis.Capacitor?.Plugins?.LumaGoogle;
@@ -355,7 +355,7 @@ function renderSettings(){
  else if(s==="search")html=`<div class="setting-group">${toggle("history","Guardar historial")}${toggle("rememberSearchFilters","Conservar últimos filtros")}<div class="setting-block"><button class="outline-btn" data-action="clear-history">Borrar búsquedas recientes</button></div></div>`;
  else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">Los recordatorios se guardan en los eventos de prueba. Las notificaciones reales se conectarán con Google Calendar en una siguiente etapa.</p>`;
  else if(s==="google")html=googlePanel()+googleDiagnostics()+(!inGoogle()?`<div class="setting-group"><div class="setting-block"><strong>Datos de demostración</strong><p class="muted">Tus ejemplos y eventos locales permanecen separados.</p><button class="outline-btn" data-action="reset-demo">Restablecer ejemplos</button></div></div>`:"");
- else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.4.0 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Puedes consultar y crear eventos en Google Calendar. La edición y eliminación aún no están disponibles. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
+ else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2><p>Versión 0.4.1 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Puedes consultar y crear eventos en Google Calendar. La edición y eliminación aún no están disponibles. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
  return settingHeader(title)+html
 }
 function render({reset=false,preserveTimeline=true,animate=false}={}){
@@ -402,7 +402,7 @@ function detailContent(e){
 function field(name,label,type="text",placeholder=""){return `<label class="form-field"><span>${esc(label)}</span><input type="${type}" data-field="${name}" value="${esc(state.draft[name]||"")}" placeholder="${esc(placeholder)}"></label>`}
 function formContent(){
  const d=state.draft,c=getCal(d.calendarId);let tags=[...new Set([...data.tags,...(d.tags||[])])];
- return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body">${state.error?`<div class="inline-error" role="alert">${esc(state.error)}</div>`:""}
+ return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body"><div class="inline-error form-error" role="alert" ${state.error?"":"hidden"}>${esc(state.error)}</div>
  <div ${state.googleSaving||state.googleAttempt?"inert":""} class="form-fields"><div class="form-group title-group"><div class="title-input"><input data-field="title" value="${esc(d.title)}" placeholder="Nombre del evento" aria-label="Nombre del evento"><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
  <div class="form-group"><label class="form-field">Calendario<select data-field="calendarId">${writableCalendars().map(c=>option(c.id,c.name,d.calendarId)).join("")}</select></label><label class="pref-field"><strong>Todo el día</strong><input class="toggle" type="checkbox" data-field="allDay" ${d.allDay?"checked":""}></label><div class="two-cols">${field("startDate","Inicio","date")}${field("endDate","Fin","date")}${!d.allDay?field("startTime","Hora de inicio","time")+field("endTime","Hora de fin","time"):""}</div>${d.allDay?`<div class="priority-block"><strong>Prioridad visual</strong><div class="segments">${[["high","Alta"],["normal","Normal"],["low","Baja"]].map(([v,n])=>`<button class="${d.priority===v?"active":""}" data-action="priority" data-value="${v}">${n}</button>`).join("")}</div></div>`:""}</div>
  <div class="form-group">${field("location","Ubicación","text","Añadir ubicación")}<label class="form-field">Descripción<textarea data-field="description" placeholder="Añadir descripción" rows="3">${esc(d.description)}</textarea></label></div>
@@ -427,6 +427,54 @@ function subContent(){
  }
  return `<div class="sub-backdrop"><section class="sheet sub-sheet" role="dialog" aria-modal="true">${body}</section></div>`;
 }
+// Patch the existing form in place. Replacing its outer HTML restarts entry
+// animations and destroys WebView text/IME state on every change.
+function patchFormNode(current,next){
+ if(!current||current.nodeType!==next.nodeType||current.nodeName!==next.nodeName){
+  current?.replaceWith(next.cloneNode(true));return;
+ }
+ if(current.nodeType===3||current.nodeType===8){if(current.nodeValue!==next.nodeValue)current.nodeValue=next.nodeValue;return}
+ if(current.nodeType!==1)return;
+ const name=current.nodeName;
+ const field=name==="INPUT"||name==="TEXTAREA"||name==="SELECT";
+ const composing=current===document.activeElement&&current.dataset.composing==="true";
+ for(const attr of [...current.attributes]){
+  if((field&&["value","checked"].includes(attr.name))||(composing&&attr.name==="data-composing"))continue;
+  if(!next.hasAttribute(attr.name))current.removeAttribute(attr.name);
+ }
+ for(const attr of next.attributes){
+  if(field&&["value","checked"].includes(attr.name))continue;
+  if(current.getAttribute(attr.name)!==attr.value)current.setAttribute(attr.name,attr.value);
+ }
+ if(name==="INPUT"||name==="TEXTAREA"){
+  // Assign only if the actual value differs; never touch an active IME composition.
+  if(!composing&&current.value!==next.value)current.value=next.value;
+  if(name==="INPUT"&&current.type==="checkbox"&&current.checked!==next.checked)current.checked=next.checked;
+  return;
+ }
+ const children=[...next.childNodes];
+ for(let i=0;i<children.length;i++){
+  if(!current.childNodes[i])current.append(children[i].cloneNode(true));
+  else patchFormNode(current.childNodes[i],children[i]);
+ }
+ while(current.childNodes.length>children.length)current.lastChild.remove();
+ if(name==="SELECT"&&current.value!==next.value)current.value=next.value;
+}
+function patchOpenForm(html,sub){
+ const form=overlays.querySelector?.(".form-screen");
+ if(!form||!document.createElement)return false;
+ const template=document.createElement("template");template.innerHTML=html;
+ patchFormNode(form,template.content.firstElementChild);
+ // Independently update the sheet. Do not remount the dialog behind it.
+ const oldSub=overlays.querySelector(".sub-backdrop");
+ if(sub){
+  template.innerHTML=sub;
+  const next=template.content.firstElementChild;
+  if(oldSub)patchFormNode(oldSub,next);
+  else overlays.append(next.cloneNode(true));
+ }else oldSub?.remove();
+ return true;
+}
 function renderOverlays(){
  let html="";if(state.modal==="form")html=`<section class="form-screen" role="dialog" aria-modal="true">${formContent()}</section>`;
  else if(state.modal==="details"){const ev=getOcc(state.detailId);html=`<div class="overlay-backdrop"><section class="sheet details-sheet" role="dialog" aria-modal="true"><div class="grabber"></div>${btn("close",icon("x"),"","sheet-close icon-button","Cerrar")}${detailContent(ev)}</section></div>`}
@@ -434,16 +482,32 @@ function renderOverlays(){
  else if(state.modal==="filters")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${filtersContent()}</section></div>`;
  else if(state.modal==="date")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${modalHeader("Elegir fecha")}<div class="sheet-body"><label class="form-field">Fecha<input id="jump-date" type="date" value="${state.day}"></label><button class="primary full" data-action="jump-date">Ir a fecha</button></div></section></div>`;
  else if(state.modal==="google")html=`<div class="overlay-backdrop"><section class="sheet" role="dialog" aria-modal="true">${modalHeader("Conectar Google Calendar")}${googlePanel()}</section></div>`;
- overlays.innerHTML=html+subContent();document.body.classList.toggle("modal-open",!!(state.modal||state.sub));
+ const sub=subContent();
+ if(!(state.modal==="form"&&patchOpenForm(html,sub)))overlays.innerHTML=html+sub;
+ root.inert=!!(state.modal||state.sub);
+ const form=overlays.querySelector?.(".form-screen");if(form)form.inert=!!state.sub;
+ document.body.classList.toggle("modal-open",!!(state.modal||state.sub));
 }
-function preserveForm(fn){const f=document.querySelector(".form-body");let pos=f?.scrollTop||0;fn();renderOverlays();const newF=document.querySelector(".form-body");if(newF)newF.scrollTop=pos;}
+function preserveForm(fn){const f=document.querySelector(".form-body");let pos=f?.scrollTop||0;fn();renderOverlays();const newF=document.querySelector(".form-body");if(newF&&newF.scrollTop!==pos)newF.scrollTop=pos;}
+function showFormError(){
+ renderOverlays();
+ document.querySelector(".form-error:not([hidden])")?.scrollIntoView?.({block:"nearest"});
+}
+function captureDraftText(){
+ if(!state.draft||state.googleSaving||state.googleAttempt)return;
+ for(const field of ["title","location","description","link"]){
+  const el=document.querySelector('.form-screen [data-field="'+field+'"]');
+  if(el)state.draft[field]=el.value;
+ }
+}
 function closeModal(){state.modal=null;state.conflictContext=null;state.sub=null;state.error="";renderOverlays()}
 function cleanDraft(d){const e=clone(d);delete e.sourceId;delete e.occurrenceId;delete e.occurrenceKey;delete e.minuteStart;delete e.minuteEnd;delete e.lane;delete e.laneCount;delete e.overlap;e.title=e.title.trim();e.tags=[...new Set(e.tags||[])];e.reminders=[...new Set(e.reminders||[])];if(e.repeat==="none")e.until="";return e}
 function saveDraft(allowConflict=false){
  if(state.googleSaving)return;
+ captureDraftText();
  if(inGoogle()&&state.googleAttempt){void saveGoogleDraft();return}
- if(inGoogle()&&!canCreateGoogle()){state.error="Vuelve a conectar Google con permiso de creación.";renderOverlays();return}
- const d=state.draft;state.error=validateEvent(d);if(state.error){renderOverlays();return}
+ if(inGoogle()&&!canCreateGoogle()){state.error="Vuelve a conectar Google con permiso de creación.";showFormError();return}
+ const d=state.draft;state.error=validateEvent(d);if(state.error){showFormError();return}
  if(!d.allDay&&!allowConflict){
   const all=getOccs(d.startDate,d.endDate,false).filter(e=>!(state.source&&e.sourceId===state.source.sourceId&&e.occurrenceKey===state.source.occurrenceKey));
   const conflicts=all.filter(e=>overlapWith(d,e));if(conflicts.length){state.sub={type:"conflict",events:conflicts};renderOverlays();return}
@@ -454,12 +518,13 @@ function saveDraft(allowConflict=false){
  applySave("all")
 }
 async function saveGoogleDraft(){
- if(state.googleSaving||!inGoogle()||!isAuthorized()||!googleSession.canWrite)return;
+ if(state.googleSaving||!inGoogle())return;
+ if(!isAuthorized()||!googleSession.canWrite){state.error="Tu sesión de Google venció. Comprueba el calendario antes de reintentar y vuelve a autorizar.";showFormError();return}
  const d=state.draft,cal=data.calendars.find(c=>c.id===d.calendarId);
- if(!canWriteCalendar(cal)){state.error="Selecciona un calendario donde puedas crear eventos.";renderOverlays();return}
+ if(!canWriteCalendar(cal)){state.error="Selecciona un calendario donde puedas crear eventos.";showFormError();return}
  let attempt=state.googleAttempt;
  try{attempt=attempt||{calId:cal.id,body:serializeGoogleEvent(cleanDraft(d),state.googleCreateId)};}
- catch(e){state.error=e.message;renderOverlays();return}
+ catch(e){state.error=e.message;showFormError();return}
  state.googleSaving=true;state.error="";state.sub=null;renderOverlays();
  let result;
  try{result=await insertGoogleEvent(googleSession.token,attempt.calId,attempt.body);}
@@ -468,7 +533,7 @@ async function saveGoogleDraft(){
   if(e.uncertain||state.googleAttempt)state.googleAttempt=attempt;
   state.error=e.message||"No se pudo guardar el evento.";
   if(e.status===401){googleSession.token=null;state.error+=" Sal del formulario y autoriza nuevamente."}
-  renderOverlays();return;
+  showFormError();return;
  }
  state.googleSaving=false;state.googleAttempt=null;
  const event=mapEvent(result,attempt.calId);
@@ -535,7 +600,7 @@ document.addEventListener("click",ev=>{
  const b=ev.target.closest("[data-action]");if(!b){
   const column=ev.target.closest(".timeline-column");if(column&&!state.modal&&state.view==="day"){const h=Number(document.querySelector("#timeline-scroll").dataset.scale),rect=column.getBoundingClientRect(),minute=Math.max(0,Math.min(1410,Math.floor((ev.clientY-rect.top)/h*60/30)*30));startForm(null,column.dataset.day,asTime(minute));}
   if(ev.target.classList.contains("overlay-backdrop"))closeModal();
-  if(ev.target.classList.contains("sub-backdrop")){state.sub=null;renderOverlays()}
+  if(ev.target.classList.contains("sub-backdrop")&&!state.googleSaving){state.sub=null;renderOverlays()}
   return
  }
  ev.preventDefault();
@@ -604,6 +669,13 @@ document.addEventListener("click",ev=>{
  case "reset-demo":if(inGoogle())break;state.sub={type:"confirm",title:"Restablecer datos de demostración",text:"Se borrarán los cambios locales de esta demostración y volverán los eventos de ejemplo.",button:"Restablecer",danger:true,callback:()=>{data.events=sampleEvents(today());data.calendars=clone(CALENDARS);data.tags=[...TAGS];data.recent=[];persist();state.filterCalendars=null;state.filterTags=[];render();notify("Ejemplos restablecidos.")}};renderOverlays();break;
  case "download-data":{if(inGoogle())break;const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="luma-datos-locales.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);break;}
  }
+});
+document.addEventListener("compositionstart",ev=>{
+ if(ev.target.dataset.field&&state.draft)ev.target.dataset.composing="true";
+});
+document.addEventListener("compositionend",ev=>{
+ const el=ev.target;
+ if(el.dataset.field&&state.draft){delete el.dataset.composing;state.draft[el.dataset.field]=el.value;}
 });
 document.addEventListener("input",ev=>{
  const el=ev.target;

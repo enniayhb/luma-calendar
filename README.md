@@ -98,3 +98,8 @@ Tipografía Manrope (OFL) e iconos Lucide (ISC/MIT), incluidos localmente con su
 - Solo se ofrecen calendarios con acceso de propietario o escritor. Se envían inicio, fin, recurrencia básica, recordatorios, descripción, ubicación, icono, etiquetas, prioridad visual y enlace. El ID de evento se conserva al reintentar una respuesta incierta dentro del formulario.
 - La creación espera confirmación de Google. No se editan ni eliminan eventos existentes de Google, ni se trasladan ejemplos a la cuenta real.
 - Para actualizar permisos, añade el nuevo alcance en Google Auth Platform → Acceso a los datos y autoriza de nuevo. No hace falta crear otro cliente Android.
+
+## v0.4.1 — formulario estable
+
+- El formulario abierto conserva su contenedor y sus controles, actualizando el contenido en el DOM sin animar la pantalla ni reiniciar el desplazamiento. La descripción y los campos de texto conservan la composición del teclado y el valor al seleccionar etiquetas, prioridad, día completo, iconos y opciones avanzadas. Los errores de guardado se muestran y llevan el área de error a la vista.
+- Prueba de regresión de navegador móvil con Chromium y API Google simulada: `python tests/form-browser.py` (requiere Playwright y Chromium).

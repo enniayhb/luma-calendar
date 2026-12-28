@@ -1,0 +1,67 @@
+"""Optional real-browser regression test. Run with python tests/form-browser.py."""
+from playwright.sync_api import sync_playwright
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from threading import Thread
+from pathlib import Path
+import functools
+import os
+
+root=Path(__file__).resolve().parents[1]
+handler=functools.partial(SimpleHTTPRequestHandler,directory=str(root))
+server=ThreadingHTTPServer(("127.0.0.1",0),handler)
+Thread(target=server.serve_forever,daemon=True).start()
+url=f"http://127.0.0.1:{server.server_port}/"
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),headless=True,args=['--no-sandbox'])
+ page=browser.new_page(viewport={'width':393,'height':830},is_mobile=True,has_touch=True,device_scale_factor=2)
+ page.on('pageerror',lambda e:print("PAGE ERROR",e))
+ page.add_init_script("""window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'android',Plugins:{LumaGoogle:{authorize:async()=>({accessToken:'mock',canWrite:true,expiresIn:2700})}}};
+ const original=window.fetch;window.savedEvents=[];window.postCount=0;
+ window.fetch=async (url,ops={})=>{
+ const u=new URL(url,location.href);if(u.hostname!=='www.googleapis.com')return original(url,ops);
+ if(u.pathname.endsWith('calendarList'))return new Response(JSON.stringify({items:[{id:'mockcal',summary:'Personal de prueba',primary:true,accessRole:'owner',backgroundColor:'#aabbcc'}]}));
+ if(ops.method==='POST'){window.postCount++;const item={...JSON.parse(ops.body),status:'confirmed'};window.savedEvents.push(item);await new Promise(r=>setTimeout(r,200));return new Response(JSON.stringify(item))}
+ return new Response(JSON.stringify({items:window.savedEvents}));
+ };""")
+ page.goto(url)
+ page.locator('[data-action="start-demo"]').click()
+ page.locator('[data-action="tab"][data-tab="settings"]').click()
+ page.locator('[data-action="setting"][data-setting="google"]').click()
+ page.locator('[data-action="google-authorize"]').click()
+ page.locator('[data-action="new"]').wait_for()
+ page.locator('[data-action="new"]').click()
+ page.locator('[data-field="title"]').fill('Evento de prueba simulado')
+ page.locator('[data-field="location"]').fill('Lugar de prueba')
+ page.locator('[data-field="description"]').fill('Descripción con acentos')
+ page.evaluate("""window.formRef=document.querySelector('.form-screen');window.bodyRef=document.querySelector('.form-body');window.titleRef=document.querySelector('[data-field=title]');window.descRef=document.querySelector('[data-field=description]');""")
+ page.locator('[data-field="allDay"]').check()
+ assert page.evaluate("formRef===document.querySelector('.form-screen') && bodyRef===document.querySelector('.form-body') && descRef===document.querySelector('[data-field=description]')")
+ assert page.evaluate("getComputedStyle(formRef).animationName === 'none' && getComputedStyle(formRef).opacity === '1'")
+ page.locator('[data-action="priority"][data-value="high"]').click()
+ page.locator('[data-action="toggle-tag"][data-tag="Opcional"]').first.click()
+ page.locator('[data-action="toggle-tag"][data-tag="Independiente"]').first.click()
+ assert page.get_by_text('2 seleccionadas').is_visible()
+ page.locator('[data-action="form-more"]').click()
+ page.locator('[data-field="link"]').fill('https://example.com')
+ page.locator('[data-field="repeat"]').select_option('weekly')
+ page.locator('[data-field="until"]').fill('2030-01-01')
+ assert page.locator('[data-field="link"]').input_value()=='https://example.com'
+ page.locator('[data-action="pick-icon"]').click()
+ page.locator('[data-action="choose-icon"][data-icon="coffee"]').click()
+ assert page.evaluate("formRef===document.querySelector('.form-screen') && descRef===document.querySelector('[data-field=description]')")
+ page.locator('[data-action="new-tag"]').click()
+ page.locator('#new-tag-input').fill('Personalizada')
+ page.locator('[data-action="add-tag-confirm"]').click()
+ assert page.get_by_text('3 seleccionadas').is_visible()
+ # Active text composition: trigger a structural update while the live field has a composition in progress.
+ page.locator('[data-field="description"]').focus()
+ page.evaluate("""descRef.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''}));descRef.value='Descripción en composición';descRef.setSelectionRange(12,12);document.querySelector('[data-action=priority][data-value=normal]').click()""")
+ assert page.evaluate("document.activeElement===descRef && descRef.value==='Descripción en composición' && descRef.selectionStart===12")
+ page.evaluate("descRef.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'n'}))")
+ assert page.evaluate("titleRef===document.querySelector('[data-field=title]') && formRef===document.querySelector('.form-screen') && bodyRef===document.querySelector('.form-body')")
+ page.locator('[data-action="save-event"]').click()
+ page.get_by_text('Evento guardado en Google Calendar.').wait_for()
+ assert page.evaluate("postCount===1 && savedEvents[0].summary==='Evento de prueba simulado' && savedEvents[0].description==='Descripción en composición' && JSON.parse(savedEvents[0].extendedProperties.private.lumaTags).length===3 && savedEvents[0].extendedProperties.private.lumaIcon==='coffee'")
+ print('PASS: Chromium móvil: formulario y controles estables, sin animación; teclado/composición, etiquetas, iconos, recurrencia y guardado simulado.')
+ browser.close()
+server.shutdown()

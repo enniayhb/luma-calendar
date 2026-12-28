@@ -5,6 +5,7 @@ on:
     paths:
       - 'android-native/**'
       - 'scripts/**'
+      - 'tests/**'
       - 'capacitor.config.json'
       - 'package*.json'
       - 'app.js'
@@ -34,6 +35,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Install dependencies and test
         run: npm ci && npm test
+      - name: Verify form in a mobile Chromium viewport
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+          python tests/form-browser.py
       - name: Prepare native project
         run: npm run android:sync
       - uses: android-actions/setup-android@v3
@@ -51,4 +57,13 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 30
-
+      - name: Package official SDK signing tools for private local signing
+        run: |
+          tar -czf "${RUNNER_TEMP}/luma-sdk-tools.tar.gz" -C "${ANDROID_HOME}/build-tools/35.0.0" apksigner lib/apksigner.jar zipalign aapt lib64
+      - name: Upload SDK signing tools (no keys)
+        uses: actions/upload-artifact@v4
+        with:
+          name: luma-sdk-signing-tools
+          path: ${{ runner.temp }}/luma-sdk-tools.tar.gz
+          if-no-files-found: error
+          retention-days: 3
