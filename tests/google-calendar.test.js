@@ -59,3 +59,39 @@ test("descripciones HTML se muestran como texto limpio y no como código",()=>{
  const e=mapEvent({id:"g",start:{date:"2027-01-11"},end:{date:"2027-01-12"},description:"<p>Descripción</p>",htmlLink:"https://calendar.google.com/event?eid=test"},"cal");
  assert.equal(e.description,"Descripción");assert.equal(e.googleLink,"https://calendar.google.com/event?eid=test");
 });
+
+test("edición Google: PATCH mínimo, instancia conservada, datos ajenos intactos",async()=>{
+ const {serializeGooglePatch,patchGoogleEvent}=await import("../google-calendar.js");
+ const source=mapEvent({id:"instance",recurringEventId:"parent",etag:'"1"',summary:"Original",description:"<b>Hola</b>",organizer:{self:true},attendees:[{email:"example@example.invalid"}],start:{date:"2027-02-01"},end:{date:"2027-02-03"},extendedProperties:{private:{external:"preservar"}}},"calendar@example.invalid");
+ const draft={...source,title:"Modificado",tags:["Cultural"],endDate:"2027-02-04"};
+ const body=serializeGooglePatch(source,draft);
+ assert.deepEqual(body,{summary:"Modificado",end:{date:"2027-02-05"},extendedProperties:{private:{external:"preservar",lumaTags:'["Cultural"]'}}});
+ const result=await patchGoogleEvent("fake",source.calendarId,source.googleId,source.googleEtag,body,async(url,opts)=>{
+  assert.match(url.pathname,/calendar%40example.invalid\/events\/instance$/);
+  assert.equal(opts.method,"PATCH");assert.equal(opts.headers["If-Match"],'"1"');assert.equal(url.searchParams.get("sendUpdates"),"all");
+  assert.deepEqual(JSON.parse(opts.body),body);
+  return {ok:true,json:async()=>({id:"instance",etag:'"2"'})};
+ });
+ assert.equal(result.id,"instance");assert.deepEqual(serializeGooglePatch(source,{...source}),{});
+ assert.throws(()=>serializeGooglePatch(source,{...source,calendarId:"other"}));
+ for(const raw of [{locked:true},{eventType:"birthday"},{organizer:{self:false},attendees:[{email:"guest@example.invalid"}]},{etag:null}]){
+  const e=mapEvent({id:"a",etag:'"1"',start:{date:"2027-02-01"},end:{date:"2027-02-02"},...raw},"cal");
+  assert.ok(e.googleMutationBlock);assert.throws(()=>serializeGooglePatch(e,{...e,title:"Cambio"}));
+ }
+});
+test("mutaciones Google condicionales: conflicto, respuesta perdida y eliminación comprobada",async()=>{
+ const {patchGoogleEvent,deleteGoogleEvent}=await import("../google-calendar.js");
+ let calls=[];
+ const conflict=async(url,opts)=>{calls.push(opts.method||"GET");return opts.method==="PATCH"?{ok:false,status:412}:{ok:true,json:async()=>({id:"a",etag:'"2"',summary:"Otro cambio"})}};
+ await assert.rejects(patchGoogleEvent("t","cal","a",'"1"',{summary:"Nuevo"},conflict),e=>e.status===412);
+ assert.deepEqual(calls,["PATCH","GET"]);
+ const recovered=await patchGoogleEvent("t","cal","a",'"1"',{summary:"Nuevo"},async(url,opts)=>{
+  if(opts.method==="PATCH")throw Error("network");return {ok:true,json:async()=>({id:"a",etag:'"2"',summary:"Nuevo"})};
+ });
+ assert.equal(recovered.summary,"Nuevo");
+ assert.equal(await deleteGoogleEvent("t","cal","a",'"1"',async(url,opts)=>{
+  assert.equal(opts.method,"DELETE");assert.equal(opts.headers["If-Match"],'"1"');assert.equal(url.searchParams.get("sendUpdates"),"all");assert.equal(opts.body,undefined);return {ok:true,status:204}
+ }),true);
+ await assert.rejects(deleteGoogleEvent("t","cal","a",'"1"',async()=>({ok:false,status:404})),e=>e.status===404);
+ await assert.rejects(deleteGoogleEvent("t","cal","a","*",async()=>{throw Error("no request")}));
+});

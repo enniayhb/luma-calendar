@@ -18,7 +18,9 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  await import("../app.js");
  assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.match(root.innerHTML,/ANNIE/);assert.match(root.innerHTML,/welcome-emblem/);assert.doesNotMatch(root.innerHTML,/código libre/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
- // Header is only for month/year navigation. Leap-day clamp and cancellation.
+ const neutral=()=>{assert.match(root.innerHTML,/Selecciona un día/);assert.doesNotMatch(root.innerHTML,/class="day-cell[^"]*selected|class="event-card |class="event-list"/);};
+ neutral();
+ // Header is only for month/year navigation. Reset selection, including leap months, and preserve it on cancellation.
  click("choose-day",{day:"2024-01-31"});click("pick-year");
  assert.match(overlays.innerHTML,/Ir a mes y año/);
  assert.equal((overlays.innerHTML.match(/data-action="picker-month"/g)||[]).length,12);
@@ -26,12 +28,13 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("picker-year",{value:"2025"});
  assert.match(overlays.innerHTML,/data-value="2025" aria-pressed="true"/);
  click("picker-month",{value:"2"});
- assert.match(root.innerHTML,/data-day="2025-02-28"[^>]*aria-pressed="true"/);
- click("pick-date");click("picker-year",{value:"2024"});click("close");
+ neutral();assert.match(root.innerHTML,/data-day="2025-02-28"/);
+ click("choose-day",{day:"2025-02-28"});click("pick-date");click("picker-year",{value:"2024"});click("close");
  assert.match(root.innerHTML,/data-day="2025-02-28"[^>]*aria-pressed="true"/);
  click("pick-date");click("picker-year",{value:"2024"});click("picker-month",{value:"1"});
  click("choose-day",{day:"2024-01-31"});click("pick-date");click("picker-month",{value:"2"});
- assert.match(root.innerHTML,/data-day="2024-02-29"[^>]*aria-pressed="true"/);
+ neutral();assert.match(root.innerHTML,/data-day="2024-02-29"/);
+ click("choose-day",{day:"2024-02-29"});click("next");neutral();click("previous");neutral();click("choose-day",{day:"2024-02-29"});click("today");neutral();
  const coincidentDay=state().events.find(e=>e.id==="demo-6").startDate;
  click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);assert.match(root.innerHTML,/data-action="open-conflicts"/);
  click("open-conflicts",{from:coincidentDay,to:coincidentDay});assert.match(overlays.innerHTML,/Horario compartido/);assert.match(overlays.innerHTML,/11:00 – 12:00/);assert.match(overlays.innerHTML,/Revisión de materiales/);assert.match(overlays.innerHTML,/Preparar extraordinario/);
@@ -70,7 +73,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("add-tag-confirm");
  assert.match(overlays.innerHTML,/Etiqueta única/);
  click("save-event");
- let event=state().events.find(e=>e.title==="Evento QA");assert.ok(event);assert.equal(event.priority,"high");assert.ok(event.tags.includes("Etiqueta única"));assert.ok(!state().tags.includes("Etiqueta única"));assert.match(root.innerHTML,/Evento QA/);
+ let event=state().events.find(e=>e.title==="Evento QA");assert.ok(event);assert.equal(event.priority,"high");assert.ok(event.tags.includes("Etiqueta única"));assert.ok(!state().tags.includes("Etiqueta única"));click("choose-day",{day:event.startDate});assert.match(root.innerHTML,/Evento QA/);
  const occurrence=event.id+"@"+event.startDate;
  click("details",{occ:occurrence});assert.match(overlays.innerHTML,/Evento QA/);
  click("edit-event");input({field:"title"},"Evento QA editado");click("save-event");
@@ -115,7 +118,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  assert.doesNotMatch(store.get("luma-demo-v1"),/mock_token_only|Evento remoto visible|fake-calendar/);
  click("choose-day",{day:when});assert.match(root.innerHTML,/Evento remoto visible/);
  assert.doesNotMatch(root.innerHTML,/data-action="new"/);
- click("details",{occ:JSON.stringify(["fake-calendar","real-2"])+"@"+when});assert.match(overlays.innerHTML,/edición y eliminación aún no disponibles/);
+ click("details",{occ:JSON.stringify(["fake-calendar","real-2"])+"@"+when});assert.match(overlays.innerHTML,/Conexión de solo lectura/);
  assert.doesNotMatch(overlays.innerHTML,/data-action="edit-event"/);
  click("close");click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
  assert.equal(state().googleMode,false);assert.equal(state().events.length,demoCount);assert.match(root.innerHTML,/Restablecer ejemplos/);
@@ -202,7 +205,7 @@ test("selección sobre un evento: cápsula del mismo tamaño de la barra, sin co
 
 
 test("Android: permiso de escritura, destino editable y creación confirmada en Google",async()=>{
- let requestedWrite,posts=0,savedEvent;
+ let requestedWrite,posts=0,patches=0,deletes=0,savedEvent;
  globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{authorize:async ({write})=>{requestedWrite=write;return {accessToken:"write_mock",expiresIn:2700,canWrite:write}}}}};
  globalThis.fetch=async(url,opts)=>{
   const u=new URL(url);
@@ -211,7 +214,12 @@ test("Android: permiso de escritura, destino editable y creación confirmada en 
    {id:"read-cal",summary:"Solo consulta",accessRole:"reader"}
   ]})};
   if(opts.method==="POST"){
-   posts++;assert.match(u.pathname,/owner-cal/);savedEvent=JSON.parse(opts.body);return {ok:true,json:async()=>savedEvent};
+   posts++;assert.match(u.pathname,/owner-cal/);savedEvent={...JSON.parse(opts.body),etag:'"v1"',organizer:{self:true}};return {ok:true,json:async()=>savedEvent};
+  }
+  if(opts.method==="PATCH"||opts.method==="DELETE"){
+   assert.match(u.pathname,new RegExp("/owner-cal/events/"+savedEvent.id+"$"));assert.equal(opts.headers["If-Match"],savedEvent.etag);
+   if(opts.method==="PATCH"){patches++;savedEvent={...savedEvent,...JSON.parse(opts.body),etag:'"v2"'};return {ok:true,json:async()=>savedEvent}}
+   deletes++;savedEvent=null;return {ok:true,status:204};
   }
   return {ok:true,json:async()=>({items:u.pathname.includes("owner-cal")&&savedEvent?[savedEvent]:[]})};
  };
@@ -219,13 +227,18 @@ test("Android: permiso de escritura, destino editable y creación confirmada en 
  const before=state().events.length;
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-authorize");
  await new Promise(r=>setTimeout(r,25));
- assert.equal(requestedWrite,true);assert.match(root.innerHTML,/creación activa/);assert.match(root.innerHTML,/data-action="new"/);
+ assert.equal(requestedWrite,true);assert.match(root.innerHTML,/edición activa/);assert.match(root.innerHTML,/data-action="new"/);
  click("new");assert.match(overlays.innerHTML,/Personal/);assert.doesNotMatch(overlays.innerHTML,/Solo consulta/);
  input({field:"title"},"Evento nuevo real simulado");
  change({field:"allDay"},"","checkbox",true);click("priority",{value:"high"});click("toggle-tag",{tag:"Académico"});
  click("save-event");click("save-event");
  await new Promise(r=>setTimeout(r,30));
- assert.equal(posts,1);assert.equal(savedEvent.summary,"Evento nuevo real simulado");assert.equal(savedEvent.extendedProperties.private.lumaPriority,"high");assert.match(root.innerHTML,/Evento nuevo real simulado/);
+ assert.equal(posts,1);assert.equal(savedEvent.summary,"Evento nuevo real simulado");assert.equal(savedEvent.extendedProperties.private.lumaPriority,"high");click("choose-day",{day:savedEvent.start.date});assert.match(root.innerHTML,/Evento nuevo real simulado/);
+ const occ=JSON.stringify(["owner-cal",savedEvent.id])+"@"+savedEvent.start.date;
+ click("details",{occ});click("edit-event");input({field:"title"},"Evento editado real simulado");click("save-event");
+ await new Promise(r=>setTimeout(r,30));assert.equal(patches,1);assert.equal(savedEvent.summary,"Evento editado real simulado");assert.match(root.innerHTML,/Evento editado real simulado/);
+ click("details",{occ});click("delete-event");click("close-sub");assert.equal(deletes,0);click("delete-event");click("confirm-sub");
+ await new Promise(r=>setTimeout(r,30));assert.equal(deletes,1);assert.equal(savedEvent,null);assert.doesNotMatch(root.innerHTML,/Evento editado real simulado/);
  assert.equal(state().events.length,before);assert.doesNotMatch(store.get("luma-demo-v1"),/write_mock|Evento nuevo real simulado/);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
 });
@@ -263,7 +276,7 @@ test("Android recuerda autorización, restaura sin selector, limpia token rechaz
  await import("../app.js?restore043");
  await new Promise(r=>setTimeout(r,60));
  assert.equal(restored,2);assert.equal(rejected,"old_token");assert.equal(interactive,0);
- assert.match(root.innerHTML,/Conectado · creación activa/);
+ assert.match(root.innerHTML,/Conectado · edición activa/);
  assert.doesNotMatch(store.get("luma-demo-v1"),/old_token|new_token|silent-cal/);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
  assert.equal(forgot,1);assert.equal(state().googleMode,false);

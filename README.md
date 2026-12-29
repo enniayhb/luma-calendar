@@ -119,3 +119,9 @@ Tipografía Manrope (OFL) e iconos Lucide (ISC/MIT), incluidos localmente con su
 
 ### 0.4.4 — bienvenida refinada
 La pantalla de primera instalación presenta un emblema con las cuatro tonalidades pastel de Luma, una descripción breve de calendario y agenda, y el agradecimiento firmado ANNIE. Se elimina la referencia a «código libre» de la bienvenida. Se conserva el arranque breve, la navegación contextual y la recuperación de sesiones Android de 0.4.3.
+
+### 0.5.0 — calendario mensual neutro y edición de Google
+
+- La fecha actual se señala independientemente de la selección. Al abrir Mes, cambiar de periodo, tocar Hoy o volver desde otra pestaña, no hay día seleccionado; los detalles aparecen al tocar una fecha. Las flechas, el gesto horizontal y el selector mes/año siguen la misma regla.
+- Se habilita editar y eliminar eventos de Google en calendarios con permiso de escritura, con confirmación previa a la eliminación, comprobación de versión (ETag), y cambios mínimos mediante PATCH. Las recurrencias se editan o eliminan por ocurrencia, no por serie; se conserva el calendario de origen. Los eventos gestionados por otro organizador, tipos especiales y calendarios sin escritura permanecen en lectura.
+- Las pruebas simulan la API; no modifican datos reales de Google.

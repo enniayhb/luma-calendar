@@ -21,12 +21,17 @@ with sync_playwright() as p:
  restore:async()=>{window.restoreCalls++;return sessionStorage.getItem('mockRemembered')?{accessToken:'renewed',canWrite:true,expiresIn:2700}:{needsAuthorization:true}},
  forget:async()=>sessionStorage.removeItem('mockRemembered')
  }}};
- const original=window.fetch;window.savedEvents=[];window.postCount=0;
+ const original=window.fetch;window.savedEvents=[];window.postCount=0;window.patchCount=0;window.deleteCount=0;
  window.fetch=async (url,ops={})=>{
  const u=new URL(url,location.href);if(u.hostname!=='www.googleapis.com')return original(url,ops);
  if(u.pathname.endsWith('calendarList'))return new Response(JSON.stringify({items:[{id:'mockcal',summary:'Personal de prueba',primary:true,accessRole:'owner',backgroundColor:'#aabbcc'}]}));
- if(ops.method==='POST'){window.postCount++;const item={...JSON.parse(ops.body),status:'confirmed'};window.savedEvents.push(item);await new Promise(r=>setTimeout(r,200));return new Response(JSON.stringify(item))}
- return new Response(JSON.stringify({items:window.savedEvents}));
+ if(ops.method==='POST'){window.postCount++;const item={...JSON.parse(ops.body),status:'confirmed',etag:'"v1"',organizer:{self:true}};window.savedEvents.push(item);await new Promise(r=>setTimeout(r,200));return new Response(JSON.stringify(item))}
+ if(ops.method==='PATCH'||ops.method==='DELETE'){
+ const item=window.savedEvents[0];if(!item||!u.pathname.endsWith('/'+item.id)||ops.headers['If-Match']!==item.etag||u.searchParams.get('sendUpdates')!=='all')return new Response('{}',{status:412});
+ if(ops.method==='PATCH'){window.patchCount++;Object.assign(item,JSON.parse(ops.body),{etag:'"v2"'});return new Response(JSON.stringify(item))}
+ window.deleteCount++;window.savedEvents=[];return new Response(null,{status:204});
+ }
+ return new Response(JSON.stringify({items:window.savedEvents.map(e=>({...e,recurringEventId:e.recurrence?'series-test':undefined}))}));
  };""")
  page.goto(url)
  assert page.locator('#luma-splash').count()==1
@@ -36,6 +41,22 @@ with sync_playwright() as p:
  assert page.get_by_text('código libre',exact=False).count()==0
  page.locator('#luma-splash').wait_for(state='detached')
  page.locator('[data-action="start-demo"]').click()
+ def neutral_month():
+  assert page.locator('.day-cell.selected, .month-card [aria-pressed=true], .calendar-view .event-card').count()==0
+  assert page.get_by_text('Selecciona un día',exact=True).is_visible()
+ neutral_month()
+ chosen=page.locator('.day-cell.today').get_attribute('data-day')
+ page.locator(f'.day-cell[data-day="{chosen}"]').click()
+ assert page.locator('.day-cell.selected').count()==1
+ page.locator('[data-action="next"]').click()
+ neutral_month()
+ page.locator('[data-action="previous"]').click()
+ neutral_month()
+ page.locator(f'.day-cell[data-day="{chosen}"]').click()
+ page.evaluate("""(()=>{const el=document.querySelector('.month-card');el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[new Touch({identifier:1,target:el,clientX:300,clientY:300})]}));el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[new Touch({identifier:1,target:el,clientX:100,clientY:300})]}))})()""")
+ neutral_month()
+ page.locator('[data-action="today"]').click()
+ neutral_month()
  # Week fits a mobile screen; only the time grid scrolls. Event opens a sheet.
  page.locator('[data-action="view"][data-view="week"]').click()
  assert page.locator('.week-screen').count()==1
@@ -82,7 +103,9 @@ with sync_playwright() as p:
  assert page.locator('.picker-day-grid').count()==0
  page.locator('.picker-months [data-value="3"]').click()
  assert page.locator('.date-sheet').count()==0
+ neutral_month()
  page.locator('[data-action="today"]').click()
+ neutral_month()
 
  page.locator('[data-action="tab"][data-tab="settings"]').click()
  page.locator('[data-action="setting"][data-setting="google"]').click()
@@ -130,10 +153,28 @@ with sync_playwright() as p:
  page.locator('[data-action="save-event"]').click()
  page.get_by_text('Evento guardado en Google Calendar.').wait_for()
  assert page.evaluate("postCount===1 && savedEvents[0].summary==='Evento de prueba simulado' && savedEvents[0].description==='Descripción en composición' && JSON.parse(savedEvents[0].extendedProperties.private.lumaTags).length===3 && savedEvents[0].extendedProperties.private.lumaIcon==='coffee'")
+ # Edit and delete only the mocked recurrence instance. No Google account is touched.
+ page.locator('[data-action="new"]:enabled').wait_for()
+ neutral_month()
+ saved_day=page.evaluate('savedEvents[0].start.date')
+ page.locator(f'.day-cell[data-day="{saved_day}"]').click()
+ page.locator('.event-card').filter(has_text='Evento de prueba simulado').click()
+ page.locator('[data-action="edit-event"]').click()
+ page.locator('[data-field="title"]').fill('Evento editado simulado')
+ page.locator('[data-action="save-event"]').click()
+ page.locator('[data-action="confirm-sub"]').click()
+ page.get_by_text('Evento actualizado en Google Calendar.',exact=True).wait_for()
+ page.locator('[data-action="new"]:enabled').wait_for()
+ assert page.evaluate("patchCount===1 && savedEvents[0].summary==='Evento editado simulado' && savedEvents[0].recurrence.length===1")
+ page.locator('.event-card').filter(has_text='Evento editado simulado').click()
+ page.locator('[data-action="delete-event"]').click()
+ page.locator('[data-action="confirm-sub"]').click()
+ page.get_by_text('Evento eliminado de Google Calendar.',exact=True).wait_for()
+ assert page.evaluate('deleteCount===1 && savedEvents.length===0')
  # Cold reload uses native silent restore, not interactive authorization.
  page.reload()
  page.locator('#luma-splash').wait_for(state='detached')
- page.get_by_text('Conectado · creación activa').wait_for()
+ page.get_by_text('Conectado · edición activa').wait_for()
  assert page.evaluate("authCalls===0 && restoreCalls===1 && !localStorage.getItem('luma-demo-v1').includes('renewed')")
  assert page.get_by_text('ANNIE',exact=True).count()==0
  page.locator('[data-action="tab"][data-tab="settings"]').click()
