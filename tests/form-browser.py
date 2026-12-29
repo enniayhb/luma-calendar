@@ -107,6 +107,22 @@ with sync_playwright() as p:
  page.locator('[data-action="today"]').click()
  neutral_month()
 
+ # A new day resets to useful hours, the plus is in the header, and the grid uses the height.
+ page.locator('[data-action="view"][data-view="day"]').click()
+ assert page.locator('.day-screen .page-header [data-action="new"]').is_visible()
+ assert page.locator('#timeline-scroll').evaluate("e=>e.clientHeight>350")
+ page.locator('#timeline-scroll').evaluate("e=>e.scrollTop=0")
+ page.locator('[data-action="next"]').click()
+ assert page.locator('#timeline-scroll').evaluate("e=>e.scrollTop>200")
+ page.locator('[data-action="tab"][data-tab="settings"]').click()
+ page.locator('[data-action="setting"][data-setting="appearance"]').click()
+ page.locator('[data-action="theme"][data-value="dark"]').click()
+ assert page.locator('html').get_attribute('data-resolved-theme')=='dark'
+ assert page.evaluate("getComputedStyle(document.querySelector('.dock-item .icon')).color")=='rgb(230, 221, 236)'
+ page.locator('[data-action="theme"][data-value="light"]').click()
+ page.locator('[data-action="tab"][data-tab="calendar"]').click()
+ page.locator('[data-action="view"][data-view="month"]').click()
+ page.locator('[data-action="today"]').click()
  # Search: filters work without text, can be combined, and clear together.
  page.locator('[data-action="tab"][data-tab="search"]').click()
  page.locator('[data-action="choose-list"][data-key="search-tag"]').click()
@@ -132,6 +148,14 @@ with sync_playwright() as p:
  page.locator('[data-action="google-authorize"]').click()
  page.locator('[data-action="new"]').wait_for()
  page.locator('[data-action="new"]').click()
+ page.locator('[data-action="temporal-picker"][data-key="startTime"]').click()
+ page.locator('[data-temporal-part="hour"]').fill('13')
+ page.locator('[data-action="minute-shortcut"][data-value="15"]').click()
+ page.locator('[data-action="apply-time"]').click()
+ assert '13:15' in page.locator('[data-action="temporal-picker"][data-key="startTime"]').inner_text()
+ page.locator('[data-action="temporal-picker"][data-key="startDate"]').click()
+ assert page.locator('.temporal-date-grid .picker-day').count()>=28
+ page.locator('.temporal-date-grid .picker-day.selected').click()
  page.locator('[data-field="title"]').fill('Evento de prueba simulado')
  page.locator('[data-field="location"]').fill('Lugar de prueba')
  page.locator('[data-field="description"]').fill('Descripción con acentos')
@@ -156,7 +180,12 @@ with sync_playwright() as p:
 
  page.locator('[data-action="choose-list"][data-key="repeat"]').click()
  page.locator('.choice-option').filter(has_text='Cada semana').click()
- page.locator('[data-field="until"]').fill('2030-01-01')
+ page.locator('[data-action="temporal-picker"][data-key="until"]').click()
+ page.locator('[data-action="temporal-year"]').click()
+ page.locator('[data-temporal-part="year"]').fill('2030')
+ page.locator('[data-action="apply-temporal-year"]').click()
+ page.locator('.temporal-date-grid .picker-day:not(.outside)').first.click()
+ assert '2030' in page.locator('[data-action="temporal-picker"][data-key="until"]').inner_text()
  assert page.locator('[data-field="link"]').input_value()=='https://example.com'
  page.locator('[data-action="pick-icon"]').click()
  page.locator('[data-action="choose-icon"][data-icon="coffee"]').click()

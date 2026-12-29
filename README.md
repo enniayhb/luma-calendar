@@ -1,4 +1,4 @@
-# Luma Calendar — v0.5.1 (Android y vista previa web)
+# Luma Calendar — v0.5.2 (Android y vista previa web)
 
 Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de lectura, creación, edición y eliminación en Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. No se envían ejemplos a Google. No se almacenan tokens ni eventos reales en el repositorio. Android conserva una caché local privada de la última consulta; la vista web mantiene los eventos en memoria.
 
@@ -131,3 +131,9 @@ La pantalla de primera instalación presenta un emblema con las cuatro tonalidad
 - Los desplegables de agenda, búsqueda, formulario y preferencias abren fichas inferiores de Luma. Los controles de fecha y hora mantienen el selector del sistema.
 - Android conserva la última consulta de la cuenta en almacenamiento privado del dispositivo, sin tokens. Se descarta al desconectar o autorizar otra cuenta. Al arrancar presenta los datos guardados y actualiza en segundo plano mientras Luma está abierta; no muestra avisos de éxito por cada sincronización. Las operaciones de escritura y errores sí conservan su aviso. Web no almacena el contenido de Google de forma permanente.
 - Los eventos recurrentes permiten editar/eliminar una ocurrencia o la serie completa. La edición de toda la serie recupera el recurso original y su ETag; conserva la regla de repetición, y siempre confirma el alcance de los cambios. No se ofrece aún «este evento y los siguientes» para Google.
+
+### 0.5.2 — navegación, sincronización y contraste
+- Los intervalos consultados de Google se conservan y se amplían sin declarar consultados los huecos; una consulta reemplaza únicamente su intervalo. La interfaz indica cuándo faltan fechas, sin confundirlo con cero eventos. Las consultas no bloquean abrir/editar el formulario. Las lecturas iniciadas antes de una mutación no pueden sobrescribir su resultado; las operaciones mantienen ETags y confirmaciones.
+- La vista diaria al navegar vuelve al horario habitual (o al primer evento si se activó esa preferencia), aprovecha la altura de la pantalla y comparte el botón de creación en la cabecera con la semana. El calendario mensual adapta su espaciado, conserva tramos de prioridad por día y la agenda resume las descripciones sin alterar los datos originales.
+- Selectores de fecha y hora propios de Luma en formularios, búsqueda, agenda y horarios habituales. Filtros activos de búsqueda visibles y retirables individualmente. Los posibles duplicados se marcan, no se fusionan ni se borran automáticamente.
+- El modo oscuro utiliza superficies pastel de menor luminosidad e iconos de mayor contraste, y Android adapta las barras del sistema al tema elegido. No se cambia el paquete, la clave de firma ni los permisos de Google.

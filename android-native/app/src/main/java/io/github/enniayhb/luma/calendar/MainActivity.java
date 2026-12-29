@@ -7,6 +7,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.view.View;
+import android.graphics.Color;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -75,6 +79,26 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         });
+    }
+
+    void applyLumaAppearance(PluginCall call) {
+        boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+        int color;
+        try { color = Color.parseColor(call.getString("color", dark ? "#242329" : "#F7F5F1")); }
+        catch (IllegalArgumentException e) { color = Color.parseColor(dark ? "#242329" : "#F7F5F1"); }
+        getWindow().getDecorView().setBackgroundColor(color);
+        View web = getBridge().getWebView();
+        if (web.getParent() instanceof View) ((View) web.getParent()).setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(!dark);
+        controller.setAppearanceLightNavigationBars(!dark);
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        call.resolve();
     }
 
     void startGoogleAuthorization(PluginCall call) {

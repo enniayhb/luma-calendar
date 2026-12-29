@@ -333,3 +333,34 @@ test("Android: caché local silenciosa, serie raíz y eliminación selectiva",as
  click("delete-event");click("google-scope",{value:"all"});await new Promise(r=>setTimeout(r,25));click("confirm-sub");await new Promise(r=>setTimeout(r,30));assert.equal(deletes,1);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");assert.equal(store.get("luma-google-cache-v1"),undefined);
 });
+
+test("Android 0.5.2: cached months remain and a delayed read cannot overwrite a new event",async()=>{
+ const {iso,addDays}=await import("../calendar.js");
+ const ds=iso(),future="2032-02-05",calId="rangeqa";
+ const old={id:"old",summary:"Evento conservado QA",etag:'"old"',start:{date:ds},end:{date:addDays(ds,1)},organizer:{self:true}};
+ let remote=[old],release,block=false,writes=0,reads=0;
+ globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{authorize:async()=>({accessToken:"range_test_token",canWrite:true,expiresIn:2700}),forget:async()=>{}}}};
+ globalThis.fetch=async(url,opts)=>{
+  const u=new URL(url);if(u.pathname.endsWith("calendarList"))return {ok:true,json:async()=>({items:[{id:calId,summary:"Calendario QA",primary:true,accessRole:"owner"}]})};
+  if(opts.method==="POST"){writes++;const saved={...JSON.parse(opts.body),summary:"Creado durante consulta QA",etag:'"created"',organizer:{self:true}};remote.push(saved);return {ok:true,json:async()=>saved};}
+  reads++;const from=new Date(u.searchParams.get("timeMin")),to=new Date(u.searchParams.get("timeMax"));
+  const day=e=>new Date(e.start.date||e.start.dateTime);
+  const items=remote.filter(e=>day(e)>=from&&day(e)<to);
+  if(block){block=false;await new Promise(r=>release=r);}
+  return {ok:true,json:async()=>({items})};
+ };
+ await import("../app.js?range052");
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-authorize");
+ await new Promise(r=>setTimeout(r,30));click("choose-day",{day:ds});assert.match(root.innerHTML,/Evento conservado QA/);
+ block=true;click("pick-date");click("picker-year",{value:"2032"});click("picker-month",{value:"2"});
+ await new Promise(r=>setTimeout(r,25));assert.ok(release);assert.match(root.innerHTML,/Consultando fechas adicionales/);
+ click("new");assert.match(overlays.innerHTML,/Nuevo evento/);
+ input({field:"title"},"Creado durante consulta QA");click("save-event");await new Promise(r=>setTimeout(r,25));assert.equal(writes,1);
+ // In-flight read was captured before POST and may not revert it.
+ release();await new Promise(r=>setTimeout(r,45));assert.ok(reads>=3);
+ let cached=JSON.parse(store.get("luma-google-cache-v1"));assert.equal(cached.ranges.length,2);
+ assert.ok(cached.events.some(e=>e.title==="Evento conservado QA"));
+ assert.ok(cached.events.some(e=>e.title==="Creado durante consulta QA"));
+ click("today");click("choose-day",{day:ds});assert.match(root.innerHTML,/Evento conservado QA/);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+});

@@ -106,3 +106,16 @@ test("la serie completa solicita el recurso padre y conserva la regla y su ETag"
  assert.deepEqual(serializeGooglePatch(parent,{...parent,title:"Clase actualizada"}),{summary:"Clase actualizada"});
  await assert.rejects(fetchGoogleSeries("fake",child,async()=>({ok:true,json:async()=>({...raw,id:"wrong"})})),/serie original/);
 });
+
+test("intervalos lejanos no se pierden ni hacen pasar los huecos por consultados",async()=>{
+ const {mergeCoverage,missingCoverage,mergeSnapshotEvents}=await import("../google-calendar.js");
+ const jan={from:"2027-01-01",to:"2027-01-31"},mar={from:"2027-03-01",to:"2027-03-31"};
+ const ranges=mergeCoverage([jan],mar);
+ assert.deepEqual(ranges,[jan,mar]);
+ assert.deepEqual(missingCoverage(ranges,"2027-01-20","2027-03-04"),[{from:"2027-02-01",to:"2027-02-28"}]);
+ assert.deepEqual(mergeCoverage(ranges,{from:"2027-02-01",to:"2027-02-28"}),[{from:jan.from,to:mar.to}]);
+ const ev=(id,ds,cal="cal")=>({id,calendarId:cal,startDate:ds,endDate:ds});
+ const old=[ev("j","2027-01-11"),ev("m","2027-03-12"),ev("denied","2027-01-11","lost")];
+ const snapshot={completeCalendarIds:["cal"],events:[ev("new","2027-03-20")],calendars:[{id:"cal"}]};
+ assert.deepEqual(mergeSnapshotEvents(old,snapshot,mar.from,mar.to).map(x=>x.id),["j","new"]);
+});

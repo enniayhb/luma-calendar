@@ -95,6 +95,32 @@ export function assignAllDayLanes(events,week){
  for(const e of clipped){let lane=lanes.findIndex(l=>l.every(o=>o.to<e.from||o.from>e.to));if(lane===-1){for(let i=e.from;i<=e.to;i++)overflow[i]++;continue;}lanes[lane].push({...e,lane});}
  return {lanes,overflow};
 }
+// On the monthly grid, a one-day higher priority event must not demote
+// an entire week of a longer event. Allocate lanes for each day, then join
+// adjacent segments of the same event and lane.
+export function assignMonthlyAllDayLanes(events,week){
+ const priority={high:3,normal:2,low:1},lanes=[[],[],[]],overflow=Array(7).fill(0);
+ const ordered=events.filter(e=>e.allDay).sort((a,b)=>(priority[b.priority]||2)-(priority[a.priority]||2)||a.startDate.localeCompare(b.startDate)||b.endDate.localeCompare(a.endDate)||a.title.localeCompare(b.title));
+ for(let i=0;i<7;i++){const active=ordered.filter(e=>occursOn(e,week[i]));overflow[i]=Math.max(0,active.length-3);
+  for(let lane=0;lane<Math.min(3,active.length);lane++){
+   const e=active[lane],previous=lanes[lane].at(-1);
+   if(previous&&previous.id===e.id&&previous.occurrenceId===e.occurrenceId&&previous.to===i-1)previous.to=i;
+   else lanes[lane].push({...e,from:i,to:i,lane});
+  }
+ }
+ return {lanes,overflow};
+}
+export function possibleDuplicate(a,b){
+ return a.calendarId!==b.calendarId&&a.startDate===b.startDate&&a.endDate===b.endDate&&a.allDay===b.allDay&&
+  (a.allDay||a.startTime===b.startTime&&a.endTime===b.endTime)&&norm(a.title)!==""&&norm(a.title)===norm(b.title)&&
+  (!a.location||!b.location||norm(a.location)===norm(b.location));
+}
+export function duplicateIds(events){
+ const groups=new Map(),ids=new Set();
+ for(const e of events){const k=JSON.stringify([norm(e.title),e.startDate,e.endDate,e.allDay,e.allDay?"":e.startTime,e.allDay?"":e.endTime]);
+  const group=groups.get(k)||[];for(const other of group)if(possibleDuplicate(e,other)){ids.add(e.occurrenceId||e.id);ids.add(other.occurrenceId||other.id);}group.push(e);groups.set(k,group);}
+ return ids;
+}
 // Restrict conflicts to the visible period; adjacent events and all-day events are not conflicts.
 export function timedConflictPairs(events,from,to){
  const endOfPeriod=(diffDays(from,to)+1)*1440;

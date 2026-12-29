@@ -1,5 +1,5 @@
 // Google Calendar adapter: read and explicitly mutate authorized events. No secrets, tokens, or event contents are persisted here.
-import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.1";
+import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.2";
 export const SCOPES=[
  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
  "https://www.googleapis.com/auth/calendar.events.readonly"
@@ -99,19 +99,44 @@ export async function readSnapshot(token,from,to,{fetcher=fetch,custom={}}={}){
  const raw=await listCalendars(token,fetcher);
  const calendars=raw.filter(c=>!c.deleted&&c.id&&["owner","writer","reader","freeBusyReader"].includes(c.accessRole)).map(c=>mapCalendar(c,custom[c.id]||{}));
  // Query sequentially to keep mobile usage modest. A calendar-level denial is shown, never silently treated as complete.
- const events=new Map(),warnings=[];
+ const events=new Map(),warnings=[],completeCalendarIds=[];
  for(const c of calendars){
   if(c.accessRole==="freeBusyReader"){warnings.push(c.name+" (solo disponibilidad)");continue;}
   try{
    for(const rawEvent of await listEvents(token,c.id,from,to,fetcher)){
     const e=mapEvent(rawEvent,c.id);if(e)events.set(e.id,e);
    }
+   completeCalendarIds.push(c.id);
   }catch(e){
    if(e.status===403||e.status===404){warnings.push(c.name);continue}
    throw e;
   }
  }
- return {calendars,events:[...events.values()],warnings,account:calendars.find(c=>c.primary)?.name||"Cuenta de Google",accountId:calendars.find(c=>c.primary)?.id||null,from,to};
+ return {calendars,events:[...events.values()],warnings,completeCalendarIds,account:calendars.find(c=>c.primary)?.name||"Cuenta de Google",accountId:calendars.find(c=>c.primary)?.id||null,from,to};
+}
+
+// Coverage is a union of disjoint inclusive date windows, never an envelope
+// that falsely claims the gap between distant months has been downloaded.
+export function mergeCoverage(ranges,added){
+ const sorted=[...ranges,added].filter(r=>r?.from&&r?.to&&r.from<=r.to).sort((a,b)=>a.from.localeCompare(b.from)),out=[];
+ for(const r of sorted){const last=out.at(-1);if(last&&r.from<=addDays(last.to,1)){if(r.to>last.to)last.to=r.to;}else out.push({...r});}
+ return out;
+}
+export function missingCoverage(ranges,from,to){
+ const gaps=[];let cursor=from;
+ for(const r of ranges){if(r.to<cursor)continue;if(r.from>to)break;
+  if(r.from>cursor)gaps.push({from:cursor,to:addDays(r.from,-1)<to?addDays(r.from,-1):to});
+  if(r.to>=cursor)cursor=addDays(r.to,1);if(cursor>to)break;
+ }
+ if(cursor<=to)gaps.push({from:cursor,to});return gaps;
+}
+export function mergeSnapshotEvents(previous,snapshot,from,to){
+ // Calendar list is authoritative for access; a newly denied calendar must
+ // not retain stale private event details. Replace only the queried window.
+ const readable=new Set(snapshot.completeCalendarIds??snapshot.calendars.filter(c=>c.accessRole!=="freeBusyReader").map(c=>c.id));
+ const merged=new Map(previous.filter(e=>readable.has(e.calendarId)&&!(e.startDate<=to&&e.endDate>=from)).map(e=>[e.id,e]));
+ for(const e of snapshot.events)merged.set(e.id,e);
+ return [...merged.values()];
 }
 
 // Keep the same Google event ID on every retry; never blindly add a second event.

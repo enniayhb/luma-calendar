@@ -28,3 +28,20 @@ test("pares de coincidencia identifican ambos eventos y su intersección exacta"
  const [pair]=timedConflictPairs([night,midnight],"2027-01-12","2027-01-12");
  assert.equal(pair.start,90);assert.equal(pair.end,120);assert.equal(pair.first.id,"n");assert.equal(pair.second.id,"m");
 });
+
+test("barras mensuales: una fiesta de un día no desplaza toda la semana",async()=>{
+ const {assignMonthlyAllDayLanes}=await import("../calendar.js");
+ const week=Array.from({length:7},(_,i)=>addDays("2027-01-11",i));
+ const long=e("long",week[0],week[6],"00:00","23:59",{allDay:true,priority:"low"});
+ const short=e("short",week[3],week[3],"00:00","23:59",{allDay:true,priority:"normal"});
+ const {lanes}=assignMonthlyAllDayLanes([long,short],week);
+ assert.deepEqual(lanes[0].map(x=>[x.id,x.from,x.to]),[["long",0,2],["short",3,3],["long",4,6]]);
+ assert.deepEqual(lanes[1].map(x=>[x.id,x.from,x.to]),[["long",3,3]]);
+});
+test("posibles duplicados se identifican en calendarios distintos sin borrar ni fusionar",async()=>{
+ const {duplicateIds}=await import("../calendar.js");
+ const a={...e("a","2027-01-11","2027-01-11","08:00","09:00"),title:"Clase de teoría",calendarId:"one"};
+ const b={...a,id:"b",calendarId:"two",title:"Clase de teoria"};
+ const c={...a,id:"c",calendarId:"three",title:"Otra cita"};
+ assert.deepEqual([...duplicateIds([a,b,c])].sort(),["a","b"]);
+});
