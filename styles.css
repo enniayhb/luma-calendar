@@ -282,8 +282,8 @@ html:has(.week-screen),body:has(.week-screen){height:100dvh;min-height:0;overflo
 .day-screen>.page-header .create-btn{width:40px;height:40px;min-width:40px}
 .day-screen{display:flex;flex-direction:column}
 .day-screen .calendar-view{flex:1;display:flex;flex-direction:column;min-height:0}
-.day-screen .timeline-card{display:flex;flex-direction:column;flex:1;min-height:0;margin-bottom:0}
-.day-screen .timeline-scroll{flex:1;height:auto;min-height:clamp(300px,48dvh,460px)}
+.day-screen .timeline-card{display:flex;flex-direction:column;flex:0 0 auto;min-height:0;margin-bottom:0}
+.day-screen .timeline-scroll{flex:0 0 auto;height:clamp(310px,calc(100dvh - 300px),640px);min-height:0}
 .day-screen .timeline-header,.day-screen .all-day-list,.day-screen .timeline-scroll-hint{flex:none}
 .month-card .day-cell{height:clamp(43px,6.5dvh,57px)}
 .month-card .month-week{padding-block:5px}
