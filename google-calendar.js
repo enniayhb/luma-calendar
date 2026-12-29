@@ -1,5 +1,5 @@
 // Google Calendar adapter: read and explicitly mutate authorized events. No secrets, tokens, or event contents are persisted here.
-import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.0";
+import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.1";
 export const SCOPES=[
  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
  "https://www.googleapis.com/auth/calendar.events.readonly"
@@ -85,6 +85,15 @@ export function mapEvent(g,calId){
  const mutationBlock=g.locked?"Google ha bloqueado este evento.":g.eventType&&g.eventType!=="default"?"Este tipo de evento se gestiona desde Google Calendar.":!organizerHere?"La invitación pertenece a otro organizador.":!g.etag?"Actualiza el calendario para obtener la versión del evento.":"";
 
  return {id:JSON.stringify([calId,g.id]),calendarId:calId,title:g.summary||"Sin título",description:plainDescription(g.description),location:g.location||"",link:p.lumaLink||"",googleLink:g.htmlLink||"",startDate:start.date,endDate:end.date,startTime:start.time,endTime:end.time,allDay,repeat:"none",priority:["high","normal","low"].includes(p.lumaPriority)?p.lumaPriority:"normal",tags,icon,reminders:g.reminders?.overrides?.map(r=>r.minutes).filter(Number.isFinite)||[],exceptions:[],until:"",interval:1,googleId:g.id,googleRecurringId:g.recurringEventId||null,googleEtag:g.etag||null,googleMutationBlock:mutationBlock,googleGuests:guests,googlePrivate:{...p},googleStartZone:g.start.timeZone||null,googleEndZone:g.end.timeZone||null,google:true};
+}
+// Fetch the parent resource (not an expanded occurrence) to safely edit an entire series.
+export async function fetchGoogleSeries(token,instance,fetcher=fetch){
+ if(!instance?.googleRecurringId||!instance.calendarId)throw new Error("No se encontró la serie recurrente.");
+ const raw=await request(eventPath(instance.calendarId,instance.googleRecurringId),token,{},fetcher);
+ if(raw.id!==instance.googleRecurringId||raw.recurringEventId||!Array.isArray(raw.recurrence)||!raw.recurrence.length)throw new Error("Google no devolvió la serie original.");
+ const parent=mapEvent(raw,instance.calendarId);
+ if(!parent||parent.googleMutationBlock||!parent.googleEtag)throw new Error(parent?.googleMutationBlock||"La serie ya no está disponible.");
+ return {...parent,googleSeriesRoot:true};
 }
 export async function readSnapshot(token,from,to,{fetcher=fetch,custom={}}={}){
  const raw=await listCalendars(token,fetcher);

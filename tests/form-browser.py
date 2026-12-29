@@ -107,6 +107,26 @@ with sync_playwright() as p:
  page.locator('[data-action="today"]').click()
  neutral_month()
 
+ # Search: filters work without text, can be combined, and clear together.
+ page.locator('[data-action="tab"][data-tab="search"]').click()
+ page.locator('[data-action="choose-list"][data-key="search-tag"]').click()
+ assert page.locator('select').count()==0
+ page.locator('.choice-option').filter(has_text='Académico').click()
+ assert page.locator('#search-results .event-card').count()>0
+ page.locator('[data-action="choose-list"][data-key="search-calendar"]').click()
+ page.locator('.choice-option').filter(has_text='Escuela').click()
+ assert page.locator('#search-results .event-card').count()>0
+ page.locator('#search-input').fill('Seminario')
+ assert page.locator('#search-results .event-card').count()>0
+ assert all('Seminario' in t for t in page.locator('#search-results .event-card').all_inner_texts())
+ page.locator('[data-action="reset-search"]').click()
+ assert page.locator('#search-input').input_value()==''
+ page.locator('[data-action="search-range"]').click()
+ assert page.locator('#search-results .event-card').count()>0
+ page.locator('[data-action="reset-search"]').click()
+ page.locator('[data-action="search-period"][data-value="all"]').click()
+ assert page.locator('#search-results .event-card').count()>0
+ page.locator('[data-action="reset-search"]').click()
  page.locator('[data-action="tab"][data-tab="settings"]').click()
  page.locator('[data-action="setting"][data-setting="google"]').click()
  page.locator('[data-action="google-authorize"]').click()
@@ -134,7 +154,8 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':393,'height':830})
  page.wait_for_timeout(100)
 
- page.locator('[data-field="repeat"]').select_option('weekly')
+ page.locator('[data-action="choose-list"][data-key="repeat"]').click()
+ page.locator('.choice-option').filter(has_text='Cada semana').click()
  page.locator('[data-field="until"]').fill('2030-01-01')
  assert page.locator('[data-field="link"]').input_value()=='https://example.com'
  page.locator('[data-action="pick-icon"]').click()
@@ -160,6 +181,7 @@ with sync_playwright() as p:
  page.locator(f'.day-cell[data-day="{saved_day}"]').click()
  page.locator('.event-card').filter(has_text='Evento de prueba simulado').click()
  page.locator('[data-action="edit-event"]').click()
+ page.locator('[data-action="google-scope"][data-value="one"]').click()
  page.locator('[data-field="title"]').fill('Evento editado simulado')
  page.locator('[data-action="save-event"]').click()
  page.locator('[data-action="confirm-sub"]').click()
@@ -168,6 +190,7 @@ with sync_playwright() as p:
  assert page.evaluate("patchCount===1 && savedEvents[0].summary==='Evento editado simulado' && savedEvents[0].recurrence.length===1")
  page.locator('.event-card').filter(has_text='Evento editado simulado').click()
  page.locator('[data-action="delete-event"]').click()
+ page.locator('[data-action="google-scope"][data-value="one"]').click()
  page.locator('[data-action="confirm-sub"]').click()
  page.get_by_text('Evento eliminado de Google Calendar.',exact=True).wait_for()
  assert page.evaluate('deleteCount===1 && savedEvents.length===0')

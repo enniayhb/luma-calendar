@@ -95,3 +95,14 @@ test("mutaciones Google condicionales: conflicto, respuesta perdida y eliminaciÃ
  await assert.rejects(deleteGoogleEvent("t","cal","a",'"1"',async()=>({ok:false,status:404})),e=>e.status===404);
  await assert.rejects(deleteGoogleEvent("t","cal","a","*",async()=>{throw Error("no request")}));
 });
+
+test("la serie completa solicita el recurso padre y conserva la regla y su ETag",async()=>{
+ const {fetchGoogleSeries,serializeGooglePatch}=await import("../google-calendar.js");
+ const raw={id:"parent-series",summary:"Clase semanal",etag:'"parent-v1"',organizer:{self:true},start:{date:"2026-12-01"},end:{date:"2026-12-02"},recurrence:["RRULE:FREQ=WEEKLY;BYDAY=TU","EXDATE;VALUE=DATE:20261215"]};
+ const child={calendarId:"cal/test",googleRecurringId:"parent-series",googleId:"child-id"};
+ const fetcher=async(url,opts)=>{assert.match(url.pathname,/\/calendars\/cal%2Ftest\/events\/parent-series$/);assert.equal(opts.method,"GET");return {ok:true,json:async()=>raw}};
+ const parent=await fetchGoogleSeries("fake",child,fetcher);
+ assert.equal(parent.googleSeriesRoot,true);assert.equal(parent.googleId,"parent-series");assert.equal(parent.googleEtag,'"parent-v1"');
+ assert.deepEqual(serializeGooglePatch(parent,{...parent,title:"Clase actualizada"}),{summary:"Clase actualizada"});
+ await assert.rejects(fetchGoogleSeries("fake",child,async()=>({ok:true,json:async()=>({...raw,id:"wrong"})})),/serie original/);
+});

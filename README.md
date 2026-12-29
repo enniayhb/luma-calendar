@@ -1,6 +1,6 @@
-# Luma Calendar — v0.3.1 (Android y vista previa web)
+# Luma Calendar — v0.5.1 (Android y vista previa web)
 
-Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de lectura y creación a Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. no se envían ejemplos a Google, ni se modifican eventos reales existentes. No se almacenan tokens ni eventos reales en el repositorio o almacenamiento permanente del navegador.
+Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de lectura, creación, edición y eliminación en Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. No se envían ejemplos a Google. No se almacenan tokens ni eventos reales en el repositorio. Android conserva una caché local privada de la última consulta; la vista web mantiene los eventos en memoria.
 
 ## Probar
 
@@ -125,3 +125,9 @@ La pantalla de primera instalación presenta un emblema con las cuatro tonalidad
 - La fecha actual se señala independientemente de la selección. Al abrir Mes, cambiar de periodo, tocar Hoy o volver desde otra pestaña, no hay día seleccionado; los detalles aparecen al tocar una fecha. Las flechas, el gesto horizontal y el selector mes/año siguen la misma regla.
 - Se habilita editar y eliminar eventos de Google en calendarios con permiso de escritura, con confirmación previa a la eliminación, comprobación de versión (ETag), y cambios mínimos mediante PATCH. Las recurrencias se editan o eliminan por ocurrencia, no por serie; se conserva el calendario de origen. Los eventos gestionados por otro organizador, tipos especiales y calendarios sin escritura permanecen en lectura.
 - Las pruebas simulan la API; no modifican datos reales de Google.
+
+### 0.5.1 — búsqueda, selectores y sincronización silenciosa
+- Texto, calendario, etiquetas (incluido «Sin etiqueta»), periodo y fechas funcionan de forma independiente o combinada; no se exige texto. Limpiar búsqueda restablece todos los filtros; los resultados adicionales se cargan por bloques.
+- Los desplegables de agenda, búsqueda, formulario y preferencias abren fichas inferiores de Luma. Los controles de fecha y hora mantienen el selector del sistema.
+- Android conserva la última consulta de la cuenta en almacenamiento privado del dispositivo, sin tokens. Se descarta al desconectar o autorizar otra cuenta. Al arrancar presenta los datos guardados y actualiza en segundo plano mientras Luma está abierta; no muestra avisos de éxito por cada sincronización. Las operaciones de escritura y errores sí conservan su aviso. Web no almacena el contenido de Google de forma permanente.
+- Los eventos recurrentes permiten editar/eliminar una ocurrencia o la serie completa. La edición de toda la serie recupera el recurso original y su ETag; conserva la regla de repetición, y siempre confirma el alcance de los cambios. No se ofrece aún «este evento y los siguientes» para Google.

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const store=new Map(),handlers={},nodes=new Map(),cssValues=new Map();
 function node(){return {innerHTML:"",textContent:"",scrollTop:0,dataset:{scale:"44"},style:{setProperty(k,v){cssValues.set(k,v)}},classList:{add(){},remove(){},toggle(){}},focus(){}}}
 const root=node(),overlays=node(),toast=node();nodes.set("#app",root);nodes.set("#overlays",overlays);nodes.set("#toast",toast);
-globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
+globalThis.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
 globalThis.document={querySelector(s){if(nodes.has(s))return nodes.get(s);if(s==="#timeline-scroll"&&root.innerHTML.includes('id="timeline-scroll"'))return node();if(s==="#search-results"){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)}return null},documentElement:node(),body:node(),addEventListener:(event,fn)=>{handlers[event]=fn}};
 let osReduced=true;
 globalThis.window={scrollY:0,scrollTo(x,y){this.scrollY=y},addEventListener(){},matchMedia(){return {matches:osReduced}}};
@@ -124,7 +124,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  assert.equal(state().googleMode,false);assert.equal(state().events.length,demoCount);assert.match(root.innerHTML,/Restablecer ejemplos/);
 });
 
-test("Android: selector nativo, una cuenta, datos en memoria, retroceso", async()=>{
+test("Android: selector nativo, una cuenta, datos privados, retroceso", async()=>{
  let authCalls=0;
  globalThis.Capacitor={
    isNativePlatform:()=>true,getPlatform:()=>"android",
@@ -280,4 +280,56 @@ test("Android recuerda autorización, restaura sin selector, limpia token rechaz
  assert.doesNotMatch(store.get("luma-demo-v1"),/old_token|new_token|silent-cal/);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
  assert.equal(forgot,1);assert.equal(state().googleMode,false);
+});
+
+test("búsqueda sin texto: calendario, etiqueta, sin etiqueta, fechas, periodo y combinación",async()=>{
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:false,onboarded:true}));
+ await import("../app.js?search051");
+ click("tab",{tab:"search"});click("reset-search");
+ change({actionChange:"search-tag"},"Académico");
+ assert.match(root.innerHTML,/resultado/);assert.match(root.innerHTML,/Seminario de investigación/);assert.doesNotMatch(root.innerHTML,/Tiempo personal/);
+ change({actionChange:"search-calendar"},"school");
+ assert.match(root.innerHTML,/Seminario de investigación/);assert.doesNotMatch(root.innerHTML,/Coloquio/);
+ input({},"Seminario","search-input");assert.match(nodes.get("#search-results").innerHTML,/Seminario de investigación/);assert.doesNotMatch(nodes.get("#search-results").innerHTML,/Revisión de pendientes/);
+ click("reset-search");change({actionChange:"search-tag"},"__luma_no_tags__");assert.match(root.innerHTML,/Tiempo personal/);assert.doesNotMatch(root.innerHTML,/Seminario de investigación/);
+ change({actionChange:"search-calendar"},"school");assert.match(root.innerHTML,/No se encontraron eventos con estos filtros/);
+ click("reset-search");click("search-range");const ds=state().events.find(x=>x.id==="demo-8").startDate;
+ change({actionChange:"search-start"},ds);change({actionChange:"search-end"},ds);assert.match(root.innerHTML,/Tiempo personal/);
+ click("reset-search");click("search-period",{value:"past"});assert.match(root.innerHTML,/Encuentro académico/);assert.doesNotMatch(root.innerHTML,/Revisión de pendientes/);
+ click("reset-search");click("search-period",{value:"all"});assert.match(root.innerHTML,/resultado/);
+ click("reset-search");assert.match(root.innerHTML,/Escribe un texto o elige los filtros/);
+});
+
+test("Android: caché local silenciosa, serie raíz y eliminación selectiva",async()=>{
+ let getSeries=0,patches=0,deletes=0,restoreResolve;
+ const day=state().events.find(x=>x.id==="demo-6").startDate;
+ const end=new Date(new Date(day+"T12:00:00Z").getTime()+86400000).toISOString().slice(0,10);
+ const raw={id:"parent",summary:"Serie QA",start:{date:day},end:{date:end},etag:'"parent1"',recurrence:["RRULE:FREQ=DAILY"],organizer:{self:true}};
+ const instance={...raw,id:"instance",recurrence:undefined,recurringEventId:"parent",etag:'"instance1"'};
+ let remote=[instance];
+ globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{authorize:async()=>({accessToken:"private_test_token",canWrite:true,expiresIn:2700}),restore:()=>new Promise(r=>{restoreResolve=r}),forget:async()=>{}}}};
+ globalThis.fetch=async(url,opts)=>{
+  const u=new URL(url);
+  if(u.pathname.endsWith("calendarList"))return {ok:true,json:async()=>({items:[{id:"cache-cal",summary:"Personal QA",primary:true,accessRole:"owner"}]})};
+  if(u.pathname.endsWith("/events/parent")){
+   if(opts.method==="PATCH"){patches++;assert.equal(opts.headers["If-Match"],raw.etag);Object.assign(raw,JSON.parse(opts.body),{etag:'"parent2"'});remote=remote.map(e=>({...e,summary:raw.summary}));return {ok:true,json:async()=>raw}}
+   if(opts.method==="DELETE"){deletes++;assert.equal(opts.headers["If-Match"],raw.etag);remote=[];return {ok:true,status:204}}
+   getSeries++;return {ok:true,json:async()=>raw}
+  }
+  return {ok:true,json:async()=>({items:remote})};
+ };
+ await import("../app.js?cache051");click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-authorize");await new Promise(r=>setTimeout(r,35));
+ const cache=store.get("luma-google-cache-v1");assert.match(cache,/Serie QA/);assert.doesNotMatch(cache,/private_test_token/);assert.doesNotMatch(toast.textContent,/Calendarios de Google actualizados/);
+ await import("../app.js?cache051restart");
+ click("choose-day",{day});assert.match(root.innerHTML,/Serie QA/);assert.ok(restoreResolve);
+ restoreResolve({accessToken:"private_test_token",canWrite:true,expiresIn:2700});await new Promise(r=>setTimeout(r,35));
+ assert.match(root.innerHTML,/Serie QA/);assert.match(root.innerHTML,/edición activa/);
+ const occ=JSON.stringify(["cache-cal","instance"])+"@"+day;
+ click("details",{occ});click("edit-event");assert.match(overlays.innerHTML,/Toda la serie/);
+ click("google-scope",{value:"all"});await new Promise(r=>setTimeout(r,20));assert.match(overlays.innerHTML,/Editar serie/);assert.equal(getSeries,1);
+ input({field:"title"},"Serie actualizada QA");click("save-event");assert.match(overlays.innerHTML,/Guardar cambios en toda la serie/);click("confirm-sub");await new Promise(r=>setTimeout(r,30));assert.equal(patches,1);
+ assert.match(root.innerHTML,/Serie actualizada QA/);
+ click("details",{occ});click("delete-event");click("google-scope",{value:"all"});await new Promise(r=>setTimeout(r,25));assert.match(overlays.innerHTML,/Eliminar toda la serie/);click("close-sub");assert.equal(deletes,0);
+ click("delete-event");click("google-scope",{value:"all"});await new Promise(r=>setTimeout(r,25));click("confirm-sub");await new Promise(r=>setTimeout(r,30));assert.equal(deletes,1);
+ click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");assert.equal(store.get("luma-google-cache-v1"),undefined);
 });
