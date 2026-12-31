@@ -42,6 +42,29 @@ with sync_playwright() as p:
  page.locator('#luma-splash').wait_for(state='detached')
  page.locator('[data-action="welcome-begin"]').click()
  page.locator('[data-action="start-demo"]').click()
+ assert page.get_by_role('heading',name='Tu calendario, a tu ritmo').is_visible()
+ saved_before=page.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).events")
+ page.locator('[data-action="tour-choice"][data-key="view"][data-value="Semana"]').click()
+ assert page.locator('.mini-week').is_visible()
+ page.locator('[data-action="tour-next"]').click()
+ page.locator('[data-action="tour-choice"][data-key="created"]').click()
+ assert page.get_by_text('¡Listo! No se creó ningún evento real.').is_visible()
+ page.locator('[data-action="tour-next"]').click()
+ page.locator('.tour-card-button').first.click()
+ assert page.locator('.tour-detail').is_visible()
+ page.locator('[data-action="tour-next"]').click()
+ page.locator('[data-action="tour-choice"][data-key="searchTag"]').click()
+ assert page.locator('.tour-event').count()==1
+ page.locator('[data-action="tour-next"]').click()
+ page.locator('[data-action="tour-choice"][data-key="dark"][data-value="1"]').click()
+ assert page.locator('.tour-dark').is_visible()
+ page.locator('[data-tour-range]').fill('90')
+ assert page.locator('#tour-glass-value').inner_text()=='90%'
+ page.locator('[data-action="tour-next"]').click()
+ page.locator('[data-action="tour-finish"]').click()
+ assert page.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).tutorialStatus")=='completed'
+ assert page.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).events")==saved_before
+ assert page.evaluate('postCount===0 && patchCount===0 && deleteCount===0')
  def neutral_month():
   assert page.locator('.day-cell.selected, .month-card [aria-pressed=true], .calendar-view .event-card').count()==0
   assert page.get_by_text('Selecciona un día',exact=True).is_visible()
@@ -64,6 +87,7 @@ with sync_playwright() as p:
  assert page.locator('.week-screen .event-card').count()==0
  assert page.evaluate("document.documentElement.scrollHeight <= innerHeight+1"), page.evaluate("({height:innerHeight,doc:document.documentElement.scrollHeight,body:document.body.scrollHeight,screen:document.querySelector('.week-screen').getBoundingClientRect().toJSON()})")
  grid=page.locator('#timeline-scroll')
+ assert grid.evaluate('e=>e.scrollTop>200')
  assert grid.evaluate('e=>e.scrollHeight>e.clientHeight && e.clientHeight>100')
  week_event=page.locator('.week-event').first
  week_event.scroll_into_view_if_needed()
@@ -112,6 +136,7 @@ with sync_playwright() as p:
  page.locator('[data-action="view"][data-view="day"]').click()
  assert page.locator('.day-screen .page-header [data-action="new"]').is_visible()
  assert page.locator('#timeline-scroll').evaluate("e=>e.clientHeight>350")
+ assert page.evaluate("document.querySelector('.day-screen .timeline-scroll-hint').getBoundingClientRect().bottom<=document.querySelector('nav.dock').getBoundingClientRect().top"), 'Daily grid must end above dock'
  page.locator('#timeline-scroll').evaluate("e=>e.scrollTop=0")
  page.locator('[data-action="next"]').click()
  assert page.locator('#timeline-scroll').evaluate("e=>e.scrollTop>200")
@@ -121,6 +146,13 @@ with sync_playwright() as p:
  assert page.locator('html').get_attribute('data-resolved-theme')=='dark'
  assert page.evaluate("getComputedStyle(document.querySelector('.dock-item .icon')).color")=='rgb(230, 221, 236)'
  page.locator('[data-action="theme"][data-value="light"]').click()
+ assert page.locator('nav.dock').count()==0 and page.locator('.dock-sample').count()==1
+ assert page.locator('.appearance-save').is_visible()
+ page.locator('[data-action="save-appearance"]').click()
+ page.locator('[data-action="settings-back"]').click()
+ page.locator('[data-action="setting"][data-setting="tutorial"]').click()
+ page.locator('[data-action="tour-skip"]').click()
+ assert page.get_by_role('heading',name='Ajustes').is_visible()
  page.locator('[data-action="tab"][data-tab="calendar"]').click()
  page.locator('[data-action="view"][data-view="month"]').click()
  page.locator('[data-action="today"]').click()
@@ -154,7 +186,9 @@ with sync_playwright() as p:
  page.locator('[data-action="wheel-value"][data-part="minute"][data-value="15"]').click()
  page.locator('[data-action="time-period"][data-value="PM"]').click()
  page.locator('[data-action="apply-time"]').click()
- assert '13:15' in page.locator('[data-action="temporal-picker"][data-key="startTime"]').inner_text()
+ assert '1:15 PM' in page.locator('[data-action="temporal-picker"][data-key="startTime"]').inner_text()
+ assert '2:15 PM' in page.locator('[data-action="temporal-picker"][data-key="endTime"]').inner_text()
+ assert page.locator('.time-inline-note.adjusted').is_visible()
  page.locator('[data-action="temporal-picker"][data-key="startDate"]').click()
  assert page.locator('.temporal-date-grid .picker-day').count()>=28
  page.locator('.temporal-date-grid .picker-day.selected').click()
@@ -247,6 +281,42 @@ with sync_playwright() as p:
  page.reload()
  page.locator('#luma-splash').wait_for(state='detached')
  assert page.locator('.news-screen').count()==0
+
+ # A legacy install can replay the tour but is not forced into it. A synthetic long event
+ # spanning midnight remains identifiable at the top and bottom of its visible slice.
+ overnight=browser.new_page(viewport={'width':360,'height':740},is_mobile=True,has_touch=True,device_scale_factor=2)
+ overnight.add_init_script("""(()=>{
+ if(localStorage.getItem('luma-demo-v1'))return;
+ const d=new Date(), iso=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+ const yesterday=new Date(d);yesterday.setDate(yesterday.getDate()-1);
+ localStorage.setItem('luma-demo-v1',JSON.stringify({onboarded:true,lastSeenVersion:'0.5.4',prefs:{defaultView:'day',hourStart:'08:00'},events:[{id:'overnight-qa',title:'Prueba nocturna',calendarId:'school',startDate:iso(yesterday),endDate:iso(d),startTime:'23:30',endTime:'10:00',allDay:false,repeat:'none',tags:[],icon:'clock',reminders:[],exceptions:[]}]}))
+ })()""")
+ overnight.goto(url)
+ overnight.locator('#luma-splash').wait_for(state='detached')
+ assert overnight.locator('.tour-screen').count()==0
+ overnight.locator('.day-event').wait_for()
+ grid2=overnight.locator('#timeline-scroll')
+ assert grid2.evaluate('e=>e.scrollTop>200')
+ for hour in (0,8):
+  grid2.evaluate('(e,h)=>e.scrollTop=h*Number(e.dataset.scale)',hour)
+  overnight.wait_for_timeout(100)
+  assert overnight.evaluate("""(()=>{const r=document.querySelector('#timeline-scroll').getBoundingClientRect(),e=document.querySelector('.day-event .timeline-event-content').getBoundingClientRect();return e.top>=r.top-1&&e.bottom<=r.bottom+1&&e.height>0})()"""), 'Event label is outside visible portion'
+ assert overnight.locator('.day-event .timeline-event-copy').inner_text().startswith('00:00 – 10:00')
+ overnight.locator('.day-event').click()
+ assert overnight.locator('.details-sheet').get_by_text('Prueba nocturna',exact=True).is_visible()
+ overnight.close()
+ # A fresh user can skip the tour and it remains skipped after reopening.
+ skip=browser.new_page(viewport={'width':360,'height':740},is_mobile=True,has_touch=True)
+ skip.goto(url)
+ skip.locator('#luma-splash').wait_for(state='detached')
+ skip.locator('[data-action="welcome-begin"]').click()
+ skip.locator('[data-action="start-demo"]').click()
+ skip.locator('[data-action="tour-skip"]').click()
+ assert skip.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).tutorialStatus")=='skipped'
+ skip.reload()
+ skip.locator('#luma-splash').wait_for(state='detached')
+ assert skip.locator('.tour-screen').count()==0 and skip.locator('.month-card').count()==1
+ skip.close()
 
  print('PASS: Chromium móvil: formulario y controles estables, sin animación; teclado/composición, etiquetas, iconos, recurrencia y guardado simulado.')
  browser.close()
