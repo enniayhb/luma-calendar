@@ -56,6 +56,9 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LumaGooglePlugin.class);
         super.onCreate(savedInstanceState);
+        getBridge().getWebView().getSettings().setSupportZoom(false);
+        getBridge().getWebView().getSettings().setBuiltInZoomControls(false);
+        getBridge().getWebView().getSettings().setDisplayZoomControls(false);
         // Capacitor's default edge-to-edge margin handler omits the IME insets.
         // Resize the WebView to the visible area, including the on-screen keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(getBridge().getWebView(), (v, windowInsets) -> {

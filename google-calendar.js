@@ -1,5 +1,5 @@
 // Google Calendar adapter: read and explicitly mutate authorized events. No secrets, tokens, or event contents are persisted here.
-import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.2";
+import {iso,addDays,pad,CALENDARS,ICON_CATALOG} from "./calendar.js?v=0.5.3";
 export const SCOPES=[
  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
  "https://www.googleapis.com/auth/calendar.events.readonly"

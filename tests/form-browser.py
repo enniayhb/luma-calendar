@@ -36,15 +36,16 @@ with sync_playwright() as p:
  page.goto(url)
  assert page.locator('#luma-splash').count()==1
  assert page.get_by_text('ANNIE',exact=True).is_visible()
- assert page.get_by_text('Tu calendario, tu agenda y tus eventos',exact=False).is_visible()
- assert page.locator('.welcome-emblem .welcome-petal').count()==4
+ assert page.get_by_text('Organiza tus días a tu ritmo.',exact=False).is_visible()
+ assert page.locator('.welcome .star-field i').count()==22
  assert page.get_by_text('código libre',exact=False).count()==0
  page.locator('#luma-splash').wait_for(state='detached')
+ page.locator('[data-action="welcome-begin"]').click()
  page.locator('[data-action="start-demo"]').click()
  def neutral_month():
   assert page.locator('.day-cell.selected, .month-card [aria-pressed=true], .calendar-view .event-card').count()==0
   assert page.get_by_text('Selecciona un día',exact=True).is_visible()
- neutral_month()
+ assert page.locator('.day-cell.selected.today').count()==1
  chosen=page.locator('.day-cell.today').get_attribute('data-day')
  page.locator(f'.day-cell[data-day="{chosen}"]').click()
  assert page.locator('.day-cell.selected').count()==1
@@ -56,7 +57,7 @@ with sync_playwright() as p:
  page.evaluate("""(()=>{const el=document.querySelector('.month-card');el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[new Touch({identifier:1,target:el,clientX:300,clientY:300})]}));el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,changedTouches:[new Touch({identifier:1,target:el,clientX:100,clientY:300})]}))})()""")
  neutral_month()
  page.locator('[data-action="today"]').click()
- neutral_month()
+ assert page.locator('.day-cell.selected.today').count()==1
  # Week fits a mobile screen; only the time grid scrolls. Event opens a sheet.
  page.locator('[data-action="view"][data-view="week"]').click()
  assert page.locator('.week-screen').count()==1
@@ -105,7 +106,7 @@ with sync_playwright() as p:
  assert page.locator('.date-sheet').count()==0
  neutral_month()
  page.locator('[data-action="today"]').click()
- neutral_month()
+ assert page.locator('.day-cell.selected.today').count()==1
 
  # A new day resets to useful hours, the plus is in the header, and the grid uses the height.
  page.locator('[data-action="view"][data-view="day"]').click()
@@ -149,8 +150,9 @@ with sync_playwright() as p:
  page.locator('[data-action="new"]').wait_for()
  page.locator('[data-action="new"]').click()
  page.locator('[data-action="temporal-picker"][data-key="startTime"]').click()
- page.locator('[data-temporal-part="hour"]').fill('13')
- page.locator('[data-action="minute-shortcut"][data-value="15"]').click()
+ page.locator('[data-action="wheel-value"][data-part="hour"][data-value="1"]').click()
+ page.locator('[data-action="wheel-value"][data-part="minute"][data-value="15"]').click()
+ page.locator('[data-action="time-period"][data-value="PM"]').click()
  page.locator('[data-action="apply-time"]').click()
  assert '13:15' in page.locator('[data-action="temporal-picker"][data-key="startTime"]').inner_text()
  page.locator('[data-action="temporal-picker"][data-key="startDate"]').click()
@@ -205,7 +207,6 @@ with sync_playwright() as p:
  assert page.evaluate("postCount===1 && savedEvents[0].summary==='Evento de prueba simulado' && savedEvents[0].description==='Descripción en composición' && JSON.parse(savedEvents[0].extendedProperties.private.lumaTags).length===3 && savedEvents[0].extendedProperties.private.lumaIcon==='coffee'")
  # Edit and delete only the mocked recurrence instance. No Google account is touched.
  page.locator('[data-action="new"]:enabled').wait_for()
- neutral_month()
  saved_day=page.evaluate('savedEvents[0].start.date')
  page.locator(f'.day-cell[data-day="{saved_day}"]').click()
  page.locator('.event-card').filter(has_text='Evento de prueba simulado').click()

@@ -25,7 +25,7 @@ export const CALENDARS=[
 ]
 export const TAGS=["Obligatorio","Opcional","Independiente","Cultural","Académico","Presencial","En línea","Entrega"];
 export const ICON_CATALOG=["calendar-days","graduation-cap","book-open","notebook","laptop","users","presentation","heart","cat","coffee","plane","bike","stethoscope","party-popper","music","palette","house","briefcase-business","shopping-basket","bell","video","file-text","flag","clock"];
-export const PREFS={theme:"auto",background:"#F7F5F1",pastel:65,transparency:10,textSize:"normal",reducedMotion:false,defaultView:"month",firstDay:1,indicators:"mixed",hourStart:"08:00",hourEnd:"21:00",autoHours:false,density:"normal",agendaPeriod:"upcoming",agendaDescriptions:true,agendaPast:false,history:true,rememberSearchFilters:true,defaultReminder:"10",connected:false};
+export const PREFS={theme:"auto",background:"#F7F5F1",pastel:65,transparency:10,glass:true,textScale:100,textSize:"normal",reducedMotion:false,defaultView:"month",firstDay:1,indicators:"mixed",hourStart:"08:00",hourEnd:"21:00",autoHours:false,density:"normal",agendaPeriod:"upcoming",agendaDescriptions:true,agendaPast:false,history:true,rememberSearchFilters:true,defaultReminder:"10",connected:false};
 export function sampleEvents(today=iso()){
  const mon=weekStart(today),a=(n)=>addDays(mon,n);
  const build=(id,title,cal,ds,st,et,extra={})=>({id,title,calendarId:cal,startDate:ds,endDate:ds,startTime:st,endTime:et,allDay:false,priority:"normal",repeat:"none",reminders:[10],tags:[],icon:"",description:"",location:"",exceptions:[],...extra});

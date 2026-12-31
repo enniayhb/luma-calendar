@@ -1,4 +1,4 @@
-# Luma Calendar — v0.5.2 (Android y vista previa web)
+# Luma Calendar — v0.5.3 (Android y vista previa web)
 
 Calendario móvil original, pensado para orientación vertical. Incluye una demostración local y una conexión opcional de lectura, creación, edición y eliminación en Google Calendar. Para Android se configura un cliente OAuth Android; para la vista previa web, uno web. No se envían ejemplos a Google. No se almacenan tokens ni eventos reales en el repositorio. Android conserva una caché local privada de la última consulta; la vista web mantiene los eventos en memoria.
 
@@ -137,3 +137,6 @@ La pantalla de primera instalación presenta un emblema con las cuatro tonalidad
 - La vista diaria al navegar vuelve al horario habitual (o al primer evento si se activó esa preferencia), aprovecha la altura de la pantalla y comparte el botón de creación en la cabecera con la semana. El calendario mensual adapta su espaciado, conserva tramos de prioridad por día y la agenda resume las descripciones sin alterar los datos originales.
 - Selectores de fecha y hora propios de Luma en formularios, búsqueda, agenda y horarios habituales. Filtros activos de búsqueda visibles y retirables individualmente. Los posibles duplicados se marcan, no se fusionan ni se borran automáticamente.
 - El modo oscuro utiliza superficies pastel de menor luminosidad e iconos de mayor contraste, y Android adapta las barras del sistema al tema elegido. No se cambia el paquete, la clave de firma ni los permisos de Google.
+
+### 0.5.3 — Luma y su constelación
+Mascota, bienvenida y novedades animadas una vez por versión, icono adaptativo, selección de fechas, selector de hora con ruedas, lugares recientes sin API externa, previsualización de apariencia y escala tipográfica, cristal regulable y contraste oscuro.

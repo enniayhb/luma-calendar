@@ -16,10 +16,10 @@ const change=(dataset,value,type="text",checked=false,name="")=>handlers.change(
 const input=(dataset,value,id="")=>handlers.input({target:{dataset,value,id,type:"text"}});
 test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences",async()=>{
  await import("../app.js");
- assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.match(root.innerHTML,/ANNIE/);assert.match(root.innerHTML,/welcome-emblem/);assert.doesNotMatch(root.innerHTML,/código libre/);
+ assert.match(root.innerHTML,/Organiza tus días/);assert.match(root.innerHTML,/ANNIE/);assert.match(root.innerHTML,/star-field/);click("welcome-begin");assert.match(root.innerHTML,/Explorar con eventos de ejemplo/);assert.doesNotMatch(root.innerHTML,/código libre/);
  click("start-demo");assert.match(root.innerHTML,/month-card/);assert.match(root.innerHTML,/screen-arrive/);
  const neutral=()=>{assert.match(root.innerHTML,/Selecciona un día/);assert.doesNotMatch(root.innerHTML,/class="day-cell[^"]*selected|class="event-card |class="event-list"/);};
- neutral();
+ assert.match(root.innerHTML,/day-cell[^"]*selected/);
  // Header is only for month/year navigation. Reset selection, including leap months, and preserve it on cancellation.
  click("choose-day",{day:"2024-01-31"});click("pick-year");
  assert.match(overlays.innerHTML,/Ir a mes y año/);
@@ -34,7 +34,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("pick-date");click("picker-year",{value:"2024"});click("picker-month",{value:"1"});
  click("choose-day",{day:"2024-01-31"});click("pick-date");click("picker-month",{value:"2"});
  neutral();assert.match(root.innerHTML,/data-day="2024-02-29"/);
- click("choose-day",{day:"2024-02-29"});click("next");neutral();click("previous");neutral();click("choose-day",{day:"2024-02-29"});click("today");neutral();
+ click("choose-day",{day:"2024-02-29"});click("next");neutral();click("previous");neutral();click("choose-day",{day:"2024-02-29"});click("today");assert.match(root.innerHTML,/day-cell[^"]*selected/);
  const coincidentDay=state().events.find(e=>e.id==="demo-6").startDate;
  click("choose-day",{day:coincidentDay});assert.match(root.innerHTML,/2 eventos coinciden este día/);assert.match(root.innerHTML,/Horario coincidente/);assert.match(root.innerHTML,/data-action="open-conflicts"/);
  click("open-conflicts",{from:coincidentDay,to:coincidentDay});assert.match(overlays.innerHTML,/Horario compartido/);assert.match(overlays.innerHTML,/11:00 – 12:00/);assert.match(overlays.innerHTML,/Revisión de materiales/);assert.match(overlays.innerHTML,/Preparar extraordinario/);
@@ -50,12 +50,12 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("tab",{tab:"agenda"});assert.match(root.innerHTML,/agenda-group/);assert.match(root.innerHTML,/screen-arrive/);change({actionChange:"agenda-period"},"week");assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.match(root.innerHTML,/Horario coincidente/);
  click("tab",{tab:"search"});input({},"coloquio","search-input");assert.match(nodes.get("#search-results").innerHTML,/Coloquio/);
  click("tab",{tab:"settings"});assert.match(root.innerHTML,/Mis calendarios/);
- click("setting",{setting:"appearance"});assert.match(root.innerHTML,/screen-arrive/);click("theme",{value:"dark"});assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.equal(state().prefs.theme,"dark");
+ click("setting",{setting:"appearance"});assert.match(root.innerHTML,/screen-arrive/);click("theme",{value:"dark"});assert.doesNotMatch(root.innerHTML,/screen-arrive/);assert.equal(document.documentElement.dataset.theme,"dark");assert.notEqual(state().prefs.theme,"dark");
  click("theme",{value:"light"});assert.match(root.innerHTML,/Guardar cambios/);
  const rangeOutput=node();nodes.set('[data-pref-output="pastel"]',rangeOutput);
  handlers.input({target:{dataset:{pref:"pastel"},type:"range",value:"35"}});
  assert.equal(cssValues.get("--pastel-percent"),"35%");assert.equal(rangeOutput.textContent,"35%");
- change({pref:"pastel"},"35","range");assert.equal(state().prefs.pastel,35);
+ change({pref:"pastel"},"35","range");assert.notEqual(state().prefs.pastel,35);
  handlers.input({target:{dataset:{pref:"transparency"},type:"range",value:"25"}});
  assert.equal(cssValues.get("--glass-opacity"),"75%");
  nodes.set('[data-pref="transparency"]',{dataset:{pref:"transparency"},type:"range",value:"25"});
@@ -89,7 +89,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("settings-back");assert.match(root.innerHTML,/screen-arrive/);
  click("setting",{setting:"accessibility"});
  change({pref:"motionMode"},"reduced","select-one");
- assert.equal(state().prefs.reducedMotion,true);
+ click("save-appearance");assert.equal(state().prefs.reducedMotion,true);
  assert.equal(document.documentElement.dataset.motion,"reduced");
  click("tab",{tab:"calendar"});assert.doesNotMatch(root.innerHTML,/screen-arrive/);
  click("tab",{tab:"settings"});click("setting",{setting:"accessibility"});
@@ -98,7 +98,7 @@ test("UI wiring: demo, all views, tags, create/edit/delete, search, preferences"
  click("preview-motion");assert.match(toast.textContent,/Activa las animaciones/);
  osReduced=false;click("preview-motion");assert.match(root.innerHTML,/screen-arrive/);
  osReduced=true;change({pref:"motionMode"},"on","select-one");assert.match(root.innerHTML,/screen-arrive/);
- assert.equal(state().prefs.motionMode,"on");
+ click("save-appearance");assert.equal(state().prefs.motionMode,"on");
  click("tab",{tab:"calendar"});assert.match(root.innerHTML,/screen-arrive/);
  // Exercise the real-mode UI with an entirely mocked GIS and Calendar API.
  const demoCount=state().events.length,when=state().events.find(e=>e.id==="demo-6").startDate;
@@ -167,7 +167,7 @@ test("Android: selector nativo, una cuenta, datos privados, retroceso", async()=
  assert.doesNotMatch(root.innerHTML,/Consulta parcial|Calendarios con acceso limitado|Calendario con disponibilidad de prueba/);
  click("view",{view:"month"});click("choose-day",{day});
  assert.match(root.innerHTML,/class="day-cell [^"]*selected[^"]*on-range[^"]*"[^>]*data-day="[^"]+"[^>]*style="--event:#718fd6;--range-ink-light:#[0-9a-f]{6};--range-ink-dark:#[0-9a-f]{6}"/);
- assert.equal(cssValues.get("--range-selection-percent"),Math.min(100,Number(state().prefs.pastel)+18)+"%");
+ assert.equal(cssValues.get("--range-selection-percent"),Math.min(100,Number(state().prefs.pastel)+30)+"%");
  assert.match(root.innerHTML,/class="day-range"/);
  assert.match(root.innerHTML,/aria-current="date"/);
  window.scrollY=230;
@@ -262,7 +262,7 @@ test("Selector de fecha según vista: mes directo, semana y día exacto con febr
 
 test("Android recuerda autorización, restaura sin selector, limpia token rechazado y olvida cuenta",async()=>{
  let restored=0,interactive=0,forgot=0,rejected;
- store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:true,onboarded:true}));
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:true,onboarded:true,lastSeenVersion:"0.5.3"}));
  globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{
   authorize:async()=>{interactive++;return {accessToken:"never_used",canWrite:true}},
   restore:async options=>{restored++;if(options.rejectedToken)rejected=options.rejectedToken;return {accessToken:restored===1?"old_token":"new_token",canWrite:true,expiresIn:2700}},
@@ -283,7 +283,7 @@ test("Android recuerda autorización, restaura sin selector, limpia token rechaz
 });
 
 test("búsqueda sin texto: calendario, etiqueta, sin etiqueta, fechas, periodo y combinación",async()=>{
- store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:false,onboarded:true}));
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:false,onboarded:true,lastSeenVersion:"0.5.3"}));
  await import("../app.js?search051");
  click("tab",{tab:"search"});click("reset-search");
  change({actionChange:"search-tag"},"Académico");
