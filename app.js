@@ -1060,7 +1060,7 @@ if(splash){
  else window.setTimeout(()=>splash.remove(),900);
 }
 if(nativeAndroid&&inGoogle())void resumeGoogle({force:true});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void resumeGoogle()});
+document.addEventListener("visibilitychange",()=>{document.documentElement.dataset.hidden=document.visibilityState==="hidden"?"yes":"no";if(document.visibilityState==="visible")void resumeGoogle()});
 if(nativeAndroid&&window.setInterval)window.setInterval(()=>{
  if(document.visibilityState==="visible"&&inGoogle()&&!googleSession.restoreBlocked)void resumeGoogle();
 },60000);

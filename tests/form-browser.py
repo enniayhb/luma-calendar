@@ -227,7 +227,7 @@ with sync_playwright() as p:
  # Cold reload uses native silent restore, not interactive authorization.
  page.reload()
  page.locator('#luma-splash').wait_for(state='detached')
- page.get_by_text('Conectado · edición activa').wait_for()
+ page.get_by_role('button', name='Conectado · edición activa', exact=True).wait_for()
  assert page.evaluate("authCalls===0 && restoreCalls===1 && !localStorage.getItem('luma-demo-v1').includes('renewed')")
  assert page.get_by_text('ANNIE',exact=True).count()==0
  page.locator('[data-action="tab"][data-tab="settings"]').click()
@@ -236,6 +236,18 @@ with sync_playwright() as p:
  page.reload()
  page.locator('#luma-splash').wait_for(state='detached')
  assert page.evaluate("authCalls===0 && restoreCalls===0 && !sessionStorage.getItem('mockRemembered')")
+ # An existing installation sees the news once; a fresh install has the welcome instead.
+ page.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('luma-demo-v1'));d.lastSeenVersion='0.5.2';localStorage.setItem('luma-demo-v1',JSON.stringify(d))})()")
+ page.reload()
+ page.locator('#luma-splash').wait_for(state='detached')
+ assert page.get_by_role('heading', name='Novedades de Luma').is_visible()
+ assert page.locator('.news-hero .star-field i').count()==22
+ page.locator('[data-action="news-continue"]').click()
+ assert page.locator('.day-cell.today.selected').count()==1
+ page.reload()
+ page.locator('#luma-splash').wait_for(state='detached')
+ assert page.locator('.news-screen').count()==0
+
  print('PASS: Chromium móvil: formulario y controles estables, sin animación; teclado/composición, etiquetas, iconos, recurrencia y guardado simulado.')
  browser.close()
 server.shutdown()
