@@ -1,7 +1,7 @@
 import {ICONS} from "./assets/icons.js";
-import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,assignMonthlyAllDayLanes,duplicateIds,possibleDuplicate,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.5.4";
+import {iso,date,addDays,addMonths,diffDays,monthStart,monthEnd,weekStart,monthWeeks,fmt,cap,minutes,asTime,uid,CALENDARS,TAGS,ICON_CATALOG,PREFS,sampleEvents,occurrences,occursOn,sliceOnDay,assignTimedLanes,assignAllDayLanes,assignMonthlyAllDayLanes,duplicateIds,possibleDuplicate,timedConflictIds,timedConflictPairs,overlapWith,validateEvent,norm} from "./calendar.js?v=0.5.5";
 
-import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,serializeGooglePatch,insertGoogleEvent,patchGoogleEvent,deleteGoogleEvent,mapEvent,validClientId,readSnapshot,fetchGoogleSeries,mergeCoverage,missingCoverage,mergeSnapshotEvents} from "./google-calendar.js?v=0.5.4";
+import {SCOPES,WRITE_SCOPES,canWriteCalendar,newGoogleEventId,serializeGoogleEvent,serializeGooglePatch,insertGoogleEvent,patchGoogleEvent,deleteGoogleEvent,mapEvent,validClientId,readSnapshot,fetchGoogleSeries,mergeCoverage,missingCoverage,mergeSnapshotEvents} from "./google-calendar.js?v=0.5.5";
 
 const nativeAndroid=globalThis.Capacitor?.isNativePlatform?.()===true&&globalThis.Capacitor?.getPlatform?.()==="android";
 const nativeGoogle=()=>globalThis.Capacitor?.Plugins?.LumaGoogle;
@@ -16,7 +16,7 @@ function choiceButton(kind,key,title,choices,selected,disabled=false){
  return `<button type="button" class="choice-trigger" data-action="choose-list" data-kind="${esc(kind)}" data-key="${esc(key)}" data-title="${esc(title)}" data-choices="${esc(JSON.stringify(choices))}" data-selected="${esc(selected)}" aria-haspopup="dialog" aria-label="${esc(title+": "+(current?.[1]||""))}" ${disabled?"disabled":""}><span>${esc(short)}</span>${icon("chevron-down")}</button>`;
 }
 const clone=x=>JSON.parse(JSON.stringify(x));
-const STORAGE="luma-demo-v1", VERSION="0.5.4";
+const STORAGE="luma-demo-v1", VERSION="0.5.5";
 function readStorage(){try{return JSON.parse(localStorage.getItem(STORAGE))||{}}catch{return {}}}
 const saved=readStorage(),today=()=>iso();
 const demoData={events:Array.isArray(saved.events)?saved.events:sampleEvents(today()),calendars:Array.isArray(saved.calendars)?saved.calendars:clone(CALENDARS),tags:Array.isArray(saved.tags)?saved.tags:[...TAGS],prefs:{...PREFS,...(saved.prefs||{})},recent:Array.isArray(saved.recent)?saved.recent:[],onboarded:!!saved.onboarded,lastSeenVersion:saved.lastSeenVersion||"",tutorialStatus:["pending","completed","skipped","existing"].includes(saved.tutorialStatus)?saved.tutorialStatus:(saved.onboarded||saved.googleMode?"existing":"pending")};
@@ -46,6 +46,8 @@ function persist(){try{localStorage.setItem(STORAGE,JSON.stringify({...demoData,
 // Honor an existing explicit reduced-motion choice. Otherwise enable the transitions Ennia requested.
 data.prefs.motionMode=["on","auto","reduced"].includes(saved.prefs?.motionMode)?saved.prefs.motionMode:(saved.prefs?.reducedMotion?"reduced":"on");
 const motionEnabled=()=>data.prefs.motionMode==="on"||(data.prefs.motionMode==="auto"&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+data.prefs.mascotMotion=["full","reduced","static"].includes(saved.prefs?.mascotMotion)?saved.prefs.mascotMotion:"full";
+const mascotMotion=()=>!motionEnabled()||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"static":data.prefs.mascotMotion;
 data.prefs.textScale=Number(saved.prefs?.textScale)||({small:95,normal:100,large:115}[saved.prefs?.textSize]||100);
 const state={showNews:demoData.onboarded&&demoData.lastSeenVersion!==VERSION,welcomeStep:0,tutorial:null,prefBackup:null,conflictContext:null,tab:"calendar",view:data.prefs.defaultView,day:today(),monthDay:data.prefs.defaultView==="month"?today():null,selected:null,settings:null,modal:null,sub:null,draft:null,source:null,originalDraft:null,filterCalendars:null,filterTags:[],agendaPeriod:data.prefs.agendaPeriod,agendaDays:60,rangeStart:today(),rangeEnd:addDays(today(),30),search:"",searchPeriod:"all",searchCalendar:"all",searchTag:"",searchEngaged:false,searchLimit:50,searchRange:false,searchStart:addDays(today(),-365),searchEnd:addDays(today(),365),lastTimelineKey:null,pending:null,tagInput:"",tagMode:"once",error:""};
 let occCache=new Map(),toastTimer;
@@ -85,13 +87,14 @@ function applyTheme(){
  document.documentElement.dataset.glass=data.prefs.glass===false?"off":"on";
  document.documentElement.dataset.animateStars=motionEnabled()?"on":"off";
  document.documentElement.dataset.motion=data.prefs.motionMode;
+ document.documentElement.dataset.mascotMotion=mascotMotion();
  const dark=data.prefs.theme==="dark"||(data.prefs.theme==="auto"&&window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
  document.documentElement.dataset.resolvedTheme=dark?"dark":"light";
  const color=dark?"#242329":safeColor(data.prefs.background),key=(dark?"dark":"light")+color;
  if(nativeAndroid&&key!==nativeThemeKey){nativeThemeKey=key;void nativeGoogle()?.setAppearance?.({dark:!!dark,color})?.catch(()=>{nativeThemeKey="";});}
 
 }
-function notify(msg){const n=document.querySelector("#toast");n.textContent=msg;n.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.classList.remove("show"),3200)}
+function notify(msg,{celebrate=false}={}){const n=document.querySelector("#toast");n.textContent=msg;n.dataset.celebrate=celebrate?"yes":"no";n.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>{n.classList.remove("show");n.dataset.celebrate="no"},3200)}
 function googleStatus(){
  if(!inGoogle())return "Sin conectar · demostración";
  if(googleSession.restoring)return googleSession.lastSync?"Recuperando sesión · datos guardados":"Recuperando sesión de Google…";
@@ -285,17 +288,18 @@ function refreshStatus(){
 function modeStatus(){
  if(!inGoogle())return '<div class="demo-status"><span class="demo-dot"></span> Demostración local</div>';
  const g=googleSession,status=googleStatus(),good=isAuthorized()&&g.canWrite&&!g.error&&!g.restoring;
- return `<div class="demo-status google-status"><button type="button" data-action="google-settings" class="google-status-button ${g.busy?"syncing":""}" aria-label="${esc(status)}" aria-busy="${g.busy}" title="${esc(status)}">${icon(isAuthorized()?"cloud-check":"cloud-off")}${good?"":esc(status)}</button></div>`;
+ return `<div class="demo-status google-status"><button type="button" data-action="google-settings" class="google-status-button ${g.busy?"syncing":""}" aria-label="${esc(status)}" aria-busy="${g.busy}" title="${esc(status)}">${(g.busy||g.restoring)?mascot("sync-mascot","cloud"):icon(isAuthorized()?"cloud-check":"cloud-off")}${good?"":esc(status)}</button></div>`;
 }
 function dock(){
  const tabs=[["calendar","calendar-days","Calendario"],["agenda","notebook","Agenda"],["search","search","Buscar"],["settings","settings","Ajustes"]];
  return `<nav class="dock" aria-label="Navegación principal">${tabs.map(([id,ic,n])=>`<button type="button" data-action="tab" data-tab="${id}" class="dock-item ${state.tab===id?"active":""} ${id}" aria-current="${state.tab===id?"page":"false"}">${icon(ic)}<span>${n}</span></button>`).join("")}</nav>`
 }
 function starField(){return `<div class="star-field" aria-hidden="true">${Array.from({length:22},(_,i)=>`<i style="--x:${(i*37+13)%97}%;--y:${(i*53+11)%96}%;--size:${2+i%4}px;--delay:-${(i*13)%33}s;--speed:${18+i%7*3}s"></i>`).join("")}</div>`}
-const mascot=(cls="")=>`<img class="luma-mascot ${cls}" src="./assets/luma-mascot.webp" alt="" aria-hidden="true">`;
+const MASCOT_POSES=new Set(["point","add","search","rest","star","peek","cloud"]);
+const mascot=(cls="",pose="neutral")=>`<img class="luma-mascot ${cls}" data-pose="${MASCOT_POSES.has(pose)?pose:"neutral"}" src="./assets/luma-${MASCOT_POSES.has(pose)?pose:"mascot"}.webp" alt="" aria-hidden="true" draggable="false">`;
 const signature=()=>`<div class="luma-signature"><span>Hecha con cariño por <strong>ANNIE</strong></span><img src="./assets/luma-symbol.svg" alt=""></div>`;
-function welcome(){return `<main class="welcome bruma">${starField()}<div class="welcome-inner luma-welcome"><div class="luma-wordmark">luma.</div>${mascot("welcome-mascot")}<div><h1>Bienvenido a Luma</h1><p class="welcome-intro">Organiza tus días a tu ritmo.</p></div><div class="welcome-actions">${state.welcomeStep?'<button class="primary" data-action="connect-google">Conectar con Google</button><button class="quiet-btn" data-action="start-demo">Explorar con eventos de ejemplo</button>':'<button class="primary" data-action="welcome-begin">Comenzar</button>'}</div>${signature()}</div></main>`}
-function whatsNew(){return `<main class="news-screen"><section class="news-hero bruma">${starField()}<div class="news-hero-inner">${mascot("news-mascot")}<h1>Novedades de Luma</h1><span class="version-pill">${VERSION}</span></div></section><section class="news-body"><div class="news-row"><span class="setting-icon" style="--event:#E8D5ED">${icon("notebook")}</span><div><strong>Conoce a Luma</strong><p>Una visita guiada interactiva, también disponible en Ajustes.</p></div></div><div class="news-row"><span class="setting-icon" style="--event:#C5D9EB">${icon("clock")}</span><div><strong>Tu calendario, más claro</strong><p>Los eventos largos siguen identificados al recorrer las horas. El editor muestra AM y PM.</p></div></div><div class="news-row"><span class="setting-icon" style="--event:#C8DCC7">${icon("palette")}</span><div><strong>Detalles más cuidados</strong><p>Vistas horarias, cristal del dock y controles de apariencia sin superposiciones.</p></div></div><button class="primary full" data-action="news-continue">Continuar</button>${signature()}</section></main>`}
+function welcome(){return `<main class="welcome bruma">${starField()}<div class="welcome-inner luma-welcome"><div class="luma-wordmark">luma.</div>${mascot("welcome-mascot","peek")}<div><h1>Bienvenido a Luma</h1><p class="welcome-intro">Organiza tus días a tu ritmo.</p></div><div class="welcome-actions">${state.welcomeStep?'<button class="primary" data-action="connect-google">Conectar con Google</button><button class="quiet-btn" data-action="start-demo">Explorar con eventos de ejemplo</button>':'<button class="primary" data-action="welcome-begin">Comenzar</button>'}</div>${signature()}</div></main>`}
+function whatsNew(){return `<main class="news-screen"><section class="news-hero bruma">${starField()}<div class="news-hero-inner">${mascot("news-mascot","star")}<h1>Novedades de Luma</h1><span class="version-pill">${VERSION}</span></div></section><section class="news-body"><div class="news-row"><span class="setting-icon" style="--event:#E8D5ED">${icon("notebook")}</span><div><strong>Luma toma vida</strong><p>Nuevas poses y pequeños gestos en la bienvenida, el tutorial y los momentos del día.</p></div></div><div class="news-row"><span class="setting-icon" style="--event:#C5D9EB">${icon("clock")}</span><div><strong>Una navegación más cómoda</strong><p>El dock se oculta al escribir. El inicio y los estados vacíos son más suaves.</p></div></div><div class="news-row"><span class="setting-icon" style="--event:#C8DCC7">${icon("palette")}</span><div><strong>Personaliza cada detalle</strong><p>Vistas previas junto a los controles y animaciones de Luma ajustables en Accesibilidad.</p></div></div><button class="primary full" data-action="news-continue">Continuar</button>${signature()}</section></main>`}
 const tutorialSteps=[
  ["calendar-days","Tu calendario, a tu ritmo","Toca una fecha para ver sus eventos. Desliza o usa las flechas para cambiar de mes; elige Mes, Semana o Día para ver más detalles."],
  ["plus","Organiza tus eventos","Con + puedes crear un evento, elegir su calendario, hora, icono y etiquetas. Guarda solo cuando todo esté listo."],
@@ -327,9 +331,9 @@ function tutorialPreview(t){
 }
 function tutorialScreen(){
  const t=state.tutorial;
- if(t.step===tutorialSteps.length)return `<main class="tour-screen tour-finish bruma">${starField()}<div class="tour-finish-inner">${mascot("welcome-mascot")}<h1 tabindex="-1">Todo listo.</h1><p>Ahora tus días tienen un pequeño espacio propio.</p><button class="primary full" data-action="tour-finish">Entrar a Luma</button>${signature()}</div></main>`;
+ if(t.step===tutorialSteps.length)return `<main class="tour-screen tour-finish bruma">${starField()}<div class="tour-finish-inner">${mascot("welcome-mascot","star")}<h1 tabindex="-1">Todo listo.</h1><p>Ahora tus días tienen un pequeño espacio propio.</p><button class="primary full" data-action="tour-finish">Entrar a Luma</button>${signature()}</div></main>`;
  const [ic,title,desc]=tutorialSteps[t.step];
- return `<main class="tour-screen"><header class="tour-header"><span class="luma-wordmark">luma.</span><button class="quiet-btn" data-action="tour-skip">Saltar tutorial</button></header><div class="tour-progress" aria-label="Paso ${t.step+1} de ${tutorialSteps.length}">${tutorialSteps.map((_,i)=>`<i class="${i<=t.step?"active":""}"></i>`).join("")}</div><section class="tour-content"><div class="tour-intro"><span class="setting-icon" style="--event:#E8D0E1">${icon(ic)}</span>${mascot("tour-mascot")}</div><h1 tabindex="-1">${title}</h1><p>${desc}</p><small class="tour-practice-label">Practica con ejemplos</small>${tutorialPreview(t)}</section><footer class="tour-footer">${t.step?'<button class="outline-btn" data-action="tour-back">Atrás</button>':""}<button class="primary" data-action="tour-next">${t.step===tutorialSteps.length-1?"Finalizar":"Siguiente"}</button></footer></main>`;
+ return `<main class="tour-screen"><header class="tour-header"><span class="luma-wordmark">luma.</span><button class="quiet-btn" data-action="tour-skip">Saltar tutorial</button></header><div class="tour-progress" aria-label="Paso ${t.step+1} de ${tutorialSteps.length}">${tutorialSteps.map((_,i)=>`<i class="${i<=t.step?"active":""}"></i>`).join("")}</div><section class="tour-content"><div class="tour-intro"><span class="setting-icon" style="--event:#E8D0E1">${icon(ic)}</span>${mascot("tour-mascot",["point","add","peek","search","star"][t.step])}</div><h1 tabindex="-1">${title}</h1><p>${desc}</p><small class="tour-practice-label">Practica con ejemplos</small>${tutorialPreview(t)}</section><footer class="tour-footer">${t.step?'<button class="outline-btn" data-action="tour-back">Atrás</button>':""}<button class="primary" data-action="tour-next">${t.step===tutorialSteps.length-1?"Finalizar":"Siguiente"}</button></footer></main>`;
 }
 function tutorialAction(a,b){
  const t=state.tutorial;if(!t)return;
@@ -350,18 +354,23 @@ function tutorialAction(a,b){
 }
 function header(title,small="",actions="",clickDate=false){const pickerLabel=state.view==="month"?"Elegir mes y año":state.view==="week"?"Elegir semana por fecha":"Elegir fecha";return `<header class="page-header"><div class="heading">${small?(clickDate?btn("pick-year",esc(small),"","eyebrow eyebrow-button",pickerLabel):`<p class="eyebrow">${esc(small)}</p>`):""}<h1>${clickDate?btn("pick-date",esc(title)+icon("chevron-down"),"","title-button",pickerLabel):esc(title)}</h1></div><div class="header-actions">${actions}</div></header>`}
 function navigation(){return `<div class="period-nav">${btn("previous",icon("chevron-left"),"","nav-arrow","Periodo anterior")}<div class="segments" role="group" aria-label="Vista de calendario">${[["month","Mes"],["week","Semana"],["day","Día"]].map(([v,n])=>`<button data-action="view" data-view="${v}" class="${state.view===v?"active":""}">${n}</button>`).join("")}</div>${btn("next",icon("chevron-right"),"","nav-arrow","Periodo siguiente")}</div>`}
-function filterButton(){const active=state.filterCalendars!==null||state.filterTags.length>0;return btn("filters",icon("list-filter")+(active?'<i class="filter-dot"></i>':""),"","icon-button","Filtrar eventos")}
+function filterButton(){const active=state.filterCalendars!==null||state.filterTags.length>0;return btn("filters",icon("list-filter")+(active?'<i class="filter-dot"></i>':""),"","icon-button",state.tab==="search"?"Filtros generales de calendario y agenda":"Filtrar eventos")}
 const todayButton=()=>btn("today","Hoy","","outline-btn","Ir a hoy");
 function conflictNotice(ids,period,from,to){
  const count=ids.size;
  return count?`<button type="button" class="conflict-notice conflict-button" data-action="open-conflicts" data-from="${esc(from)}" data-to="${esc(to)}" aria-haspopup="dialog">${icon("clock-alert")}<span><strong>Coincidencia de horario</strong><small>${count} eventos coinciden${period?" "+period:""}. Toca para ver cuáles.</small></span>${icon("chevron-right","conflict-chevron")}</button>`:"";
 }
 function agendaSummary(description){
- const text=String(description||"").split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^(?:fuente|aprobado por|proceso por internet|https?:\/\/)/i.test(x)).join(" ").replace(/https?:\/\/[^\s]+/g,"").trim();
+ // Only omit Google's standard holiday-management help from the summary; retain source data.
+ const raw=String(description||"");
+ const help=raw.search(/(?:para ocultar (?:las |los )?(?:celebraciones|festivos|días festivos)|to hide (?:celebrations|holidays))[\s\S]{0,240}google calendar/i);
+ const desc=help>=0?raw.slice(0,help).replace(/^\s*(?:celebración|celebration)\s*[.·:–-]?\s*$/i,"").trim():raw;
+ const text=desc.split(/\n/).map(x=>x.trim()).filter(x=>x&&!/^(?:fuente|aprobado por|proceso por internet|https?:\/\/)/i.test(x)).join(" ").replace(/https?:\/\/[^\s]+/g,"").trim();
  return text.length>155?text.slice(0,152).replace(/\s+\S*$/,"")+"…":text;
 }
 function eventCard(e,{desc=false,compact=false,dateLabel="",full=false,ongoing=false,conflict=false,duplicate=false}={}){
- return `<button type="button" class="event-card ${compact?"compact":""} ${isSelected(e)?"selected":""}" style="${colorStyle(e)}" data-action="details" data-occ="${esc(e.occurrenceId)}"><div class="event-copy"><span class="event-meta">${esc(dateLabel?dateLabel+" · "+(e.allDay?"Todo el día":e.startTime+" – "+e.endTime):timing(e))}${ongoing?" · En curso":""}</span>${duplicate?`<span class="event-duplicate">${icon("info")} Posible duplicado</span>`:""}${conflict?`<span class="event-conflict">${icon("clock-alert")} Horario coincidente</span>`:""}<strong>${esc(e.title)}</strong>${e.location?`<span class="event-location">${esc(e.location)}</span>`:""}${desc&&e.description?`<span class="event-description">${esc(agendaSummary(e.description))}</span>`:""}${full?`<span class="event-description">${esc(duration(e))} · ${esc(getCal(e.calendarId).name)}${(e.repeat!=="none"||e.googleRecurringId)?" · Recurrente":""}</span>`:""}</div><span class="event-icon">${icon(eIcon(e))}</span></button>`
+ const summary=desc?agendaSummary(e.description):"";
+ return `<button type="button" class="event-card ${compact?"compact":""} ${isSelected(e)?"selected":""}" style="${colorStyle(e)}" data-action="details" data-occ="${esc(e.occurrenceId)}"><div class="event-copy"><span class="event-meta">${esc(dateLabel?dateLabel+" · "+(e.allDay?"Todo el día":e.startTime+" – "+e.endTime):timing(e))}${ongoing?" · En curso":""}</span>${duplicate?`<span class="event-duplicate">${icon("info")} Posible duplicado</span>`:""}${conflict?`<span class="event-conflict">${icon("clock-alert")} Horario coincidente</span>`:""}<strong>${esc(e.title)}</strong>${e.location?`<span class="event-location">${esc(e.location)}</span>`:""}${summary?`<span class="event-description">${esc(summary)}</span>`:""}${full?`<span class="event-description">${esc(duration(e))} · ${esc(getCal(e.calendarId).name)}${(e.repeat!=="none"||e.googleRecurringId)?" · Recurrente":""}</span>`:""}</div><span class="event-icon">${icon(eIcon(e))}</span></button>`
 }
 function renderMonth(){
  const weeks=monthWeeks(state.day,+data.prefs.firstDay),from=weeks[0][0],to=weeks.at(-1)[6],events=getOccs(from,to),first=+data.prefs.firstDay;
@@ -384,7 +393,10 @@ function renderMonth(){
  return html+`<div class="section-heading"><div><h2>${weekday(state.day)}, ${fmt(state.day)}</h2><p>${dayEvents.length} ${dayEvents.length===1?"evento":"eventos"}</p></div>${newButton()}</div>${conflictNotice(conflicts,"este día",state.day,state.day)}<div class="event-list">${dayEvents.length?dayEvents.map(e=>eventCard(e,{conflict:conflicts.has(e.occurrenceId),duplicate:duplicates.has(e.occurrenceId)})).join(""):empty("calendar-check",inGoogle()&&!coversGoogleRange(state.day,state.day)?"Aún no se ha consultado este día.":"No hay eventos para este día.")}</div>`
 }
 function newButton(){if(inGoogle()&&!canCreateGoogle())return "";return btn("new",icon("plus"),"","create-btn","Crear evento")}
-function empty(ic,txt){return `<div class="empty ${ic==="calendar-check"&&txt.startsWith("No hay eventos")?"empty-luma":""}">${ic==="calendar-check"&&txt.startsWith("No hay eventos")?mascot("empty-mascot"):icon(ic)}<p>${esc(txt)}</p>${ic==="calendar-check"&&txt.startsWith("No hay eventos")?'<small>Un día para ir a tu ritmo.</small>':""}</div>`}
+function empty(ic,txt){
+ const rest=ic==="calendar-check"&&txt.startsWith("No hay eventos"),search=ic==="search-x"&&txt.startsWith("No se encontraron");
+ return `<div class="empty ${rest||search?"empty-luma":""} ${search?"empty-search-luma":""}">${rest?mascot("empty-mascot","rest"):search?mascot("empty-mascot","search"):icon(ic)}<p>${esc(txt)}</p>${rest?'<small>Un día para ir a tu ritmo.</small>':""}</div>`;
+}
 function timeline(){
  const week=state.view==="week",days=week?Array.from({length:7},(_,i)=>addDays(weekStart(state.day,+data.prefs.firstDay),i)):[state.day],events=getOccs(days[0],days.at(-1)),rowH={compact:31,normal:44,wide:60}[data.prefs.density]||44,px=rowH/60,now=new Date(),todayStr=today();
  const conflicts=timedConflictIds(events,days[0],days.at(-1));
@@ -517,7 +529,7 @@ function inputPref(key,label,type,attrs=""){return `<label class="pref-field"><s
 function appearanceRange(key,label,min,max){
  return `<label class="pref-field appearance-range"><span><strong>${label}</strong><output data-pref-output="${key}">${data.prefs[key]}%</output></span><input data-pref="${key}" type="range" min="${min}" max="${max}" step="5" value="${data.prefs[key]}"></label>`;
 }
-const visualKeys=["theme","pastel","transparency","background","glass","textScale","motionMode","reducedMotion"];
+const visualKeys=["theme","pastel","transparency","background","glass","textScale","motionMode","reducedMotion","mascotMotion"];
 function beginVisualPrefs(s){if(["appearance","accessibility"].includes(s)&&!state.prefBackup)state.prefBackup=Object.fromEntries(visualKeys.map(k=>[k,data.prefs[k]]));}
 function discardVisualPrefs(){if(!state.prefBackup)return;Object.assign(data.prefs,state.prefBackup);state.prefBackup=null;applyTheme();}
 function setAppearanceValue(el){
@@ -537,18 +549,18 @@ function renderSettings(){
  if(!state.settings)return header("Ajustes")+`<div class="setting-group"><button class="setting-row" data-action="setting" data-setting="google"><span class="setting-icon" style="--event:#DEE9F2">${icon("cloud")}</span><span><strong>Google Calendar</strong><small>${esc(googleStatus())}</small></span>${icon("chevron-right")}</button></div>`+settingGroup("Personalización",settingsRows.slice(0,4))+settingGroup("Pantallas",settingsRows.slice(4,7))+settingGroup("General",settingsRows.slice(7));
  const s=state.settings;let title=settingsRows.find(r=>r[0]===s)?.[2]||"Google Calendar",html="";
  if(s==="appearance"){
-  html=`<div class="setting-group"><div class="setting-block"><strong>Tema</strong><div class="theme-options">${[["light","Claro","sun"],["dark","Oscuro","moon"],["auto","Automático","sun-moon"]].map(([k,n,ic])=>`<button class="theme-choice ${data.prefs.theme===k?"selected":""}" data-action="theme" data-value="${k}"><span class="theme-preview ${k}">${icon(ic)}</span><span>${n}</span></button>`).join("")}</div></div><div class="pref-field"><strong>Color de fondo</strong>${colorButton("background",data.prefs.background)}</div>${appearanceRange("pastel","Intensidad pastel",25,90)}${appearanceRange("transparency","Transparencia del dock",0,100)}${toggle("glass","Cristal esmerilado")}<div class="appearance-preview"><small>Vista previa de colores</small><div aria-hidden="true" class="pastel-preview">${data.calendars.map(c=>`<span style="--event:${safeColor(c.color)}"></span>`).join("")}</div>${previewEvent()}<small class="dock-preview-label">Vista previa del dock</small>${dockPreview()}</div></div><div class="visual-save-bar"><button class="primary full appearance-save" data-action="save-appearance">${icon("check")} Guardar cambios</button></div>`;
+  html=`<div class="setting-group"><div class="setting-block"><strong>Tema</strong><div class="theme-options">${[["light","Claro","sun"],["dark","Oscuro","moon"],["auto","Automático","sun-moon"]].map(([k,n,ic])=>`<button class="theme-choice ${data.prefs.theme===k?"selected":""}" data-action="theme" data-value="${k}"><span class="theme-preview ${k}">${icon(ic)}</span><span>${n}</span></button>`).join("")}</div></div><div class="pref-field"><strong>Color de fondo</strong>${colorButton("background",data.prefs.background)}</div>${appearanceRange("pastel","Intensidad pastel",25,90)}<div class="appearance-preview compact-preview"><small>Vista previa de colores</small><div aria-hidden="true" class="pastel-preview">${data.calendars.map(c=>`<span style="--event:${safeColor(c.color)}"></span>`).join("")}</div>${previewEvent()}</div>${appearanceRange("transparency","Transparencia del dock",0,100)}${toggle("glass","Cristal esmerilado")}<div class="appearance-preview compact-preview dock-preview-section"><small class="dock-preview-label">Vista previa del dock</small>${dockPreview()}</div></div><div class="visual-save-bar"><button class="primary full appearance-save" data-action="save-appearance">${icon("check")} Guardar cambios</button></div>`;
  }else if(s==="calendars"){
   html=`<div class="setting-group">${data.calendars.map(c=>`<div class="calendar-setting"><div class="calendar-setting-top"><span class="setting-icon" style="--event:${safeColor(c.color)}">${icon(c.icon)}</span><strong>${esc(c.name)}</strong><input aria-label="Visibilidad de ${esc(c.name)}" type="checkbox" class="toggle" data-cal-visible="${esc(c.id)}" ${c.visible?"checked":""}></div><div class="calendar-setting-controls"><span>Color ${colorButton("calendar",c.color,c.id)}</span>${btn("calendar-icon",icon(c.icon)+" Icono",'data-cal="'+esc(c.id)+'"',"outline-btn")}</div></div>`).join("")}</div><p class="muted">${inGoogle()?"Los colores, iconos y visibilidad se conservan en Luma y no modifican Google.":"La visibilidad no elimina eventos."}</p>`;
  }else if(s==="tags"){
   html=`<div class="setting-group"><div class="setting-block"><div class="section-heading"><h3>Etiquetas reutilizables</h3>${btn("manage-tag-add",icon("plus"),"","create-btn small","Añadir etiqueta")}</div><div class="tag-management">${data.tags.map(t=>`<div class="tag-management-row"><span class="chip selected">${esc(t)}</span><div>${btn("manage-tag-edit",icon("pencil"),'data-tag="'+esc(t)+'"',"icon-button","Renombrar etiqueta")}${btn("manage-tag-delete",icon("trash2"),'data-tag="'+esc(t)+'"',"icon-button","Eliminar del catálogo")}</div></div>`).join("")}</div></div></div><p class="muted">Eliminar del catálogo no borra las etiquetas de los eventos ya guardados.</p>`;
- }else if(s==="accessibility")html=`<div class="setting-group">${appearanceRange("textScale","Tamaño de texto",85,140)}${previewEvent()}${prefSelect("motionMode","Animaciones",[["on","Activadas"],["auto","Según el sistema"],["reduced","Reducidas"]])}<div class="setting-block motion-settings"><small>${motionEnabled()?"Transiciones activas.":"Transiciones reducidas."}</small><button class="outline-btn full" data-action="preview-motion">${icon("refresh-cw")} Probar transición</button></div></div><div class="visual-save-bar"><button class="primary full appearance-save" data-action="save-appearance">Guardar cambios</button></div>`;
+ }else if(s==="accessibility")html=`<div class="setting-group">${appearanceRange("textScale","Tamaño de texto",85,140)}${previewEvent()}${prefSelect("motionMode","Animaciones de la interfaz",[["on","Activadas"],["auto","Según el sistema"],["reduced","Reducidas"]])}${prefSelect("mascotMotion","Animaciones de Luma",[["full","Completas"],["reduced","Reducidas"],["static","Mascota estática"]],"Respeta el movimiento reducido del sistema.")}<div class="mascot-preview">${mascot("motion-mascot","star")}<span><strong>Así se mueve Luma</strong><small>${mascotMotion()==="static"?"Sin movimiento":mascotMotion()==="reduced"?"Solo una entrada suave":"Gestos sutiles"}</small></span></div><div class="setting-block motion-settings"><small>${motionEnabled()?"Transiciones activas.":"Transiciones reducidas."}</small><button class="outline-btn full" data-action="preview-motion">${icon("refresh-cw")} Probar transición</button></div></div><div class="visual-save-bar"><button class="primary full appearance-save" data-action="save-appearance">Guardar cambios</button></div>`;
  else if(s==="calendar")html=`<div class="setting-group">${prefSelect("defaultView","Vista inicial",[["month","Mes"],["week","Semana"],["day","Día"]])}${prefSelect("firstDay","Primer día de la semana",[["1","Lunes"],["0","Domingo"]])}${prefSelect("indicators","Indicadores",[["mixed","Puntos y barras"],["dots","Puntos"]])}${`<div class="pref-field"><strong>Horario habitual desde</strong>${temporalButton("pref","hourStart","Horario habitual desde",data.prefs.hourStart,"time")}</div>`}${`<div class="pref-field"><strong>Horario habitual hasta</strong>${temporalButton("pref","hourEnd","Horario habitual hasta",data.prefs.hourEnd,"time")}</div>`}${toggle("autoHours","Ajustar al primer evento","Las demás horas siguen disponibles.")}${prefSelect("density","Espaciado entre horas",[["compact","Compacto"],["normal","Normal"],["wide","Amplio"]])}</div>`;
  else if(s==="agenda")html=`<div class="setting-group">${prefSelect("agendaPeriod","Periodo inicial",[["upcoming","Próximos eventos"],["week","Esta semana"],["month","Este mes"],["past","Pasados"]])}${toggle("agendaDescriptions","Mostrar descripciones breves")}${toggle("agendaPast","Incluir eventos recientes pasados")}</div>`;
  else if(s==="search")html=`<div class="setting-group">${toggle("history","Guardar historial")}${toggle("rememberSearchFilters","Conservar últimos filtros")}<div class="setting-block"><button class="outline-btn" data-action="clear-history">Borrar búsquedas recientes</button></div></div>`;
  else if(s==="reminders")html=`<div class="setting-group">${prefSelect("defaultReminder","Recordatorio para nuevos eventos",[["none","Ninguno"],["5","5 minutos"],["10","10 minutos"],["30","30 minutos"],["60","1 hora"],["1440","1 día"]])}</div><p class="muted">${inGoogle()?"El recordatorio se envía a Google Calendar al crear un evento. Las notificaciones dependen de Google Calendar y de los permisos de tu teléfono.":"En demostración se guardan los recordatorios localmente, sin notificaciones."}</p>`;
  else if(s==="google")html=googlePanel()+googleDiagnostics()+(!inGoogle()?`<div class="setting-group"><div class="setting-block"><strong>Datos de demostración</strong><p class="muted">Tus ejemplos y eventos locales permanecen separados.</p><button class="outline-btn" data-action="reset-demo">Restablecer ejemplos</button></div></div>`:"");
- else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2>${mascot("about-mascot")}${signature()}<p>Versión 0.5.4 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Consulta, crea, edita y elimina eventos de tus calendarios autorizados de Google. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
+ else html=`<div class="setting-group"><div class="setting-block center"><img class="small-brand" src="./assets/icon-192.png" alt=""><h2>luma.</h2>${mascot("about-mascot")}${signature()}<p>Versión 0.5.5 · ${nativeAndroid?"Android":"Web"}</p><p class="muted">Calendario móvil. Consulta, crea, edita y elimina eventos de tus calendarios autorizados de Google. Manrope y Lucide se incluyen con sus licencias.</p>${!inGoogle()?'<button class="outline-btn" data-action="download-data">Exportar datos locales (JSON)</button>':""}</div></div>`;
  return settingHeader(title)+html
 }
 function render({reset=false,preserveTimeline=true,keepHour=false,animate=false,sync=false}={}){
@@ -638,7 +650,7 @@ function updateLocations(q){const n=document.querySelector("#location-suggestion
 function field(name,label,type="text",placeholder=""){if(type==="date"||type==="time")return `<label class="form-field"><span>${esc(label)}</span>${temporalButton("field",name,label,state.draft[name],type)}</label>`;return `<label class="form-field"><span>${esc(label)}</span><input type="${type}" data-field="${name}" ${type==="text"?'spellcheck="true" autocorrect="on" autocapitalize="sentences"':type==="url"?'spellcheck="false" autocorrect="off" autocapitalize="off" inputmode="url"':""} value="${esc(state.draft[name]||"")}" placeholder="${esc(placeholder)}"></label>`}
 function formContent(){
  const d=state.draft,c=getCal(d.calendarId);const invalidTime=!d.allDay&&(d.endDate<d.startDate||(d.endDate===d.startDate&&minutes(d.endTime)<=minutes(d.startTime)));let tags=[...new Set([...data.tags,...(d.tags||[])])];
- return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<h2>${state.source?.googleSeriesRoot?"Editar serie":state.source?"Editar evento":"Nuevo evento"}</h2><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body"><div class="inline-error form-error" role="alert" ${state.error?"":"hidden"}>${esc(state.error)}</div>
+ return `<header class="form-header">${btn("cancel-form",icon("x"),"","icon-button","Cancelar")}<div class="form-title"><h2>${state.source?.googleSeriesRoot?"Editar serie":state.source?"Editar evento":"Nuevo evento"}</h2>${!state.source?mascot("form-mascot","add"):""}</div><button class="save-button" data-action="save-event" ${state.googleSaving?"disabled":""}>${state.googleSaving?"Guardando…":state.googleAttempt?"Reintentar":"Guardar"}</button></header><div class="form-body"><div class="inline-error form-error" role="alert" ${state.error?"":"hidden"}>${esc(state.error)}</div>
  <div ${state.googleSaving||state.googleAttempt?"inert":""} class="form-fields">${googleEditMode()&&state.source.googleSeriesRoot?`<div class="editor-note">${icon("repeat")} Estás editando la serie completa. Las fechas y horas corresponden a su primera ocurrencia; se conserva la regla de repetición.</div>`:googleEditMode()&&state.source.googleRecurringId?`<div class="editor-note">${icon("repeat")} Solo se editará este evento de la serie.</div>`:""}<div class="form-group title-group"><div class="title-input"><textarea data-field="title" spellcheck="true" autocorrect="on" autocapitalize="sentences" rows="1" placeholder="Nombre del evento" aria-label="Nombre del evento">${esc(d.title)}</textarea><button class="icon-picker-button" data-action="pick-icon" style="--event:${safeColor(c.color)}" aria-label="Elegir icono">${icon(d.icon||c.icon)}</button></div><span class="tiny-label">Icono del evento</span></div>
  <div class="form-group"><label class="form-field">Calendario${choiceButton("field","calendarId","Calendario",(googleEditMode()?[getCal(d.calendarId)]:writableCalendars()).map(c=>[c.id,c.name,c.color]),d.calendarId,googleEditMode())}</label><label class="pref-field"><strong>Todo el día</strong><input class="toggle" type="checkbox" data-field="allDay" ${d.allDay?"checked":""}></label><div class="two-cols">${field("startDate","Inicio","date")}${field("endDate","Fin","date")}${!d.allDay?field("startTime","Hora de inicio","time")+field("endTime","Hora de fin","time"):""}</div>${invalidTime?`<div class="time-inline-note" role="status">La hora de fin debe ser posterior al inicio.${d.endDate===d.startDate?'<button class="quiet-btn small" data-action="finish-next-day">Termina al día siguiente</button>':""}</div>`:state.timeAdjustment&&!d.allDay?`<div class="time-inline-note adjusted" role="status">${esc(state.timeAdjustment)}</div>`:""}${d.allDay?`<div class="priority-block"><strong>Prioridad visual</strong><div class="segments">${[["high","Alta"],["normal","Normal"],["low","Baja"]].map(([v,n])=>`<button class="${d.priority===v?"active":""}" data-action="priority" data-value="${v}">${n}</button>`).join("")}</div></div>`:""}</div>
  <div class="form-group">${field("location","Ubicación","text","Añadir ubicación")}<div id="location-suggestions" class="location-suggestions" hidden></div><label class="form-field">Descripción<textarea data-field="description" spellcheck="true" autocorrect="on" autocapitalize="sentences" placeholder="Añadir descripción" rows="3">${esc(d.description)}</textarea></label></div>
@@ -646,7 +658,7 @@ function formContent(){
  <button class="more-options" data-action="form-more">${icon("sliders-horizontal")} Más opciones ${icon(state.formMore?"chevron-up":"chevron-down")}</button>
  ${state.formMore?`<div class="form-group">${googleEditMode()?`<p class="muted">La recurrencia original se conserva.</p>`:`<label class="form-field">Repetir${choiceButton("field","repeat","Repetición",[["none","No repetir"],["daily","Cada día"],["weekly","Cada semana"],["monthly","Cada mes"],["yearly","Cada año"]],d.repeat)}</label>${d.repeat!=="none"?field("until","Repetir hasta (opcional)","date"):""}`}<div class="section-heading compact-heading"><strong>Recordatorios</strong>${btn("add-reminder",icon("plus"),"","icon-button","Añadir recordatorio")}</div>${(d.reminders||[]).map((n,i)=>`<div class="reminder-row">${choiceButton("reminder",String(i),"Recordatorio "+(i+1),[...new Set([5,10,15,30,60,120,1440,2880,n])].sort((a,b)=>a-b).map(v=>[String(v),v>=1440?v/1440+" día(s) antes":v+" min antes"]),String(n))}${btn("remove-reminder",icon("x"),'data-index="'+i+'"',"icon-button","Eliminar recordatorio")}</div>`).join("")}${googleEditMode()?`<small class="muted">Si cambias los recordatorios, Luma reemplazará los anteriores por los seleccionados.</small>`:""}${field("link","Enlace","url","https://...")}</div>`:""}</div></div>`
 }
-function filtersContent(){return modalHeader("Filtrar eventos")+`<div class="sheet-body"><h3>Calendarios</h3>${data.calendars.map(c=>`<label class="filter-option"><span class="color-dot" style="background:${safeColor(c.color)}"></span><span>${esc(c.name)}</span><input type="checkbox" data-filter-cal="${esc(c.id)}" ${!state.filterCalendars||state.filterCalendars.includes(c.id)?"checked":""}></label>`).join("")}<h3>Etiquetas</h3><div class="chips">${allTags().map(t=>`<button class="chip ${state.filterTags.includes(t)?"selected":""}" data-action="filter-tag" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div><div class="detail-actions"><button class="quiet-btn" data-action="reset-filters">Restablecer</button><button class="primary" data-action="close">Listo</button></div></div>`;}
+function filtersContent(){return modalHeader(state.tab==="search"?"Filtros generales":"Filtrar eventos")+`<div class="sheet-body">${state.tab==="search"?'<p class="filter-scope-note">Se aplican también a Calendario y Agenda. Combínalos con los filtros de búsqueda.</p>':""}<h3>Calendarios</h3>${data.calendars.map(c=>`<label class="filter-option"><span class="color-dot" style="background:${safeColor(c.color)}"></span><span>${esc(c.name)}</span><input type="checkbox" data-filter-cal="${esc(c.id)}" ${!state.filterCalendars||state.filterCalendars.includes(c.id)?"checked":""}></label>`).join("")}<h3>Etiquetas</h3><div class="chips">${allTags().map(t=>`<button class="chip ${state.filterTags.includes(t)?"selected":""}" data-action="filter-tag" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div><div class="detail-actions"><button class="quiet-btn" data-action="reset-filters">Restablecer</button><button class="primary" data-action="close">Listo</button></div></div>`;}
 function subContent(){
  const s=state.sub;if(!s)return "";
  let body="";
@@ -863,7 +875,7 @@ async function saveGoogleDraft(){
  state.filterCalendars=null;state.filterTags=[];
  const target=data.calendars.find(c=>c.id===attempt.calId);if(target&&!target.visible)setCalendarPreference(target.id,"visible",true);
  const success=attempt.eventId?"Evento actualizado en Google Calendar.":"Evento guardado en Google Calendar.";
- persistGoogleCache();render();notify(success);
+ persistGoogleCache();render();notify(success,{celebrate:true});
  await refreshGoogle(false);
  if(googleSession.error)notify("Guardado en Google. No se pudo actualizar la vista.");
 }
@@ -882,7 +894,7 @@ function applySave(scope){
    data.events[idx]={...d,id:base.id,startDate:newStart,endDate:addDays(newStart,length),exceptions:(base.exceptions||[]).map(x=>addDays(x,delta))};
   }
  }
- persist();state.modal=null;state.sub=null;state.draft=null;state.source=null;state.selected=null;notify("Evento guardado en la demostración.");render()
+ persist();state.modal=null;state.sub=null;state.draft=null;state.source=null;state.selected=null;notify("Evento guardado en la demostración.",{celebrate:true});render()
 }
 function askDelete(){
  const e=getOcc(state.detailId);if(!e)return closeModal();
@@ -1107,6 +1119,7 @@ function handleChange(el){
  if(el.dataset.calColor!==undefined){setCalendarPreference(el.dataset.calColor,"color",el.value);render();return}
  if(el.dataset.pref){if(setAppearanceValue(el)){return}const k=el.dataset.pref;data.prefs[k]=el.type==="checkbox"?el.checked:el.type==="range"||k==="firstDay"?Number(el.value):el.value;
   if(k==="motionMode"){data.prefs.reducedMotion=el.value==="reduced";persist();render({animate:true});return}
+  if(k==="mascotMotion"){data.prefs.mascotMotion=["full","reduced","static"].includes(el.value)?el.value:"full";persist();render();return}
   if(k==="history"&&!data.prefs.history)data.recent=[];
   if(k==="defaultView"){state.view=el.value;state.monthDay=null;}if(k==="agendaPeriod")state.agendaPeriod=el.value;
   if(["hourStart","hourEnd"].includes(k)&&minutes(data.prefs.hourEnd)<=minutes(data.prefs.hourStart)){data.prefs.hourStart="08:00";data.prefs.hourEnd="21:00";notify("El horario final debe ser posterior al inicial.");}
@@ -1128,14 +1141,21 @@ document.addEventListener("keydown",e=>{
  if(e.key==="Enter"&&e.target.id==="new-tag-input"){e.preventDefault();addTag()}
  if(e.key==="Escape"&&!state.googleSaving){if(state.sub){state.sub=null;renderOverlays()}else if(state.modal==="form"){document.querySelector('[data-action="cancel-form"]')?.click()}else if(state.modal)closeModal()}
 });
-let keyboardFrame=0;
+let keyboardFrame=0,nativeIme=typeof window.__lumaImeVisible==="boolean"?window.__lumaImeVisible:null;
+let viewportMaximum=Number(window.innerHeight)||0;
+const textField=el=>!!el?.matches?.("textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file])");
 function keepActiveFieldVisible(){
  const vv=window.visualViewport;
+ const active=document.activeElement,typing=textField(active),h=vv?.height||window.innerHeight||0;
+ if(!typing)viewportMaximum=Math.max(viewportMaximum,h);
+ const mobile=nativeAndroid||window.matchMedia?.("(pointer: coarse)")?.matches;
+ const keyboard=nativeIme!==null?nativeIme:typing&&(mobile||viewportMaximum-h>100);
+ document.documentElement.dataset.keyboard=keyboard?"open":"closed";
  if(!vv||!document.documentElement.style)return;
  document.documentElement.style.setProperty("--visible-height",vv.height+"px");
  document.documentElement.style.setProperty("--visible-top",vv.offsetTop+"px");
  const el=document.activeElement;
- if(!el?.matches?.("input:not([type=checkbox]):not([type=radio]),textarea"))return;
+ if(!textField(el))return;
  const container=el.closest(".form-body,.sheet");
  if(!container)return;
  const r=el.getBoundingClientRect(),c=container.getBoundingClientRect(),bottom=Math.min(c.bottom,vv.offsetTop+vv.height)-18,top=Math.max(c.top,vv.offsetTop)+12;
@@ -1146,18 +1166,21 @@ function queueKeyboardLayout(){
  if(typeof requestAnimationFrame!=="function")return;
  cancelAnimationFrame(keyboardFrame);keyboardFrame=requestAnimationFrame(keepActiveFieldVisible);
 }
-if(window.visualViewport){window.visualViewport.addEventListener("resize",queueKeyboardLayout);window.visualViewport.addEventListener("scroll",queueKeyboardLayout);window.addEventListener("resize",queueKeyboardLayout);document.addEventListener("focusin",queueKeyboardLayout);document.addEventListener("focusout",queueKeyboardLayout);queueKeyboardLayout();}
+window.lumaNativeIme=visible=>{nativeIme=!!visible;queueKeyboardLayout();};
+if(window.visualViewport){window.visualViewport.addEventListener("resize",queueKeyboardLayout);window.visualViewport.addEventListener("scroll",queueKeyboardLayout);}
+window.addEventListener("resize",queueKeyboardLayout);document.addEventListener("focusin",queueKeyboardLayout);document.addEventListener("focusout",queueKeyboardLayout);queueKeyboardLayout();
 let touch=null;
 document.addEventListener("touchstart",e=>{touch=null;if(e.touches.length!==1)return;const tour=state.tutorial?.step===0&&e.target.closest(".tour-days,.tour-timeline");if(tour||(!state.tutorial&&state.tab==="calendar"&&!state.modal&&e.target.closest("#calendar-view")))touch={x:e.touches[0].clientX,y:e.touches[0].clientY,tour:!!tour}}, {passive:true});
 document.addEventListener("touchcancel",()=>{touch=null},{passive:true});
 document.addEventListener("touchend",e=>{if(!touch)return;let dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y,tour=touch.tour;touch=null;if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*1.6){if(tour&&state.tutorial){state.tutorial.month+=dx>0?-1:1;state.tutorial.day=1;render()}else if(!state.tutorial)movePeriod(dx>0?-1:1)}}, {passive:true});
 window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change",()=>applyTheme());
+window.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change",()=>applyTheme());
 window.addEventListener("storage",e=>{if(e.key===STORAGE)notify("Los datos locales han cambiado en otra pestaña. Recarga para verlos.")});
 render({reset:true});
 const splash=document.querySelector("#luma-splash");
 if(splash){
  if(!motionEnabled())splash.remove();
- else window.setTimeout(()=>splash.remove(),900);
+ else window.setTimeout(()=>{splash.classList.add("leaving");window.setTimeout(()=>splash.remove(),270)},450);
 }
 if(nativeAndroid&&inGoogle())void resumeGoogle({force:true});
 document.addEventListener("visibilitychange",()=>{document.documentElement.dataset.hidden=document.visibilityState==="hidden"?"yes":"no";if(document.visibilityState==="visible")void resumeGoogle()});

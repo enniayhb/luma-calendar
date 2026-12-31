@@ -5,6 +5,7 @@ import android.accounts.AccountManager;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.View;
@@ -36,6 +37,8 @@ public class MainActivity extends BridgeActivity {
     private PluginCall pendingAuthorization;
     private Account pendingAccount;
     private boolean silentAuthorization;
+    private Boolean lastImeVisible = null;
+    private static final String APPEARANCE_PREFS = "luma_appearance";
     private static final String SESSION_PREFS = "luma_google_session";
     private SharedPreferences sessionPrefs() { return getSharedPreferences(SESSION_PREFS, MODE_PRIVATE); }
     private static final List<Scope> SCOPES = Arrays.asList(
@@ -56,6 +59,13 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LumaGooglePlugin.class);
         super.onCreate(savedInstanceState);
+        // Present the same surface from native launch through the WebView's first paint.
+        boolean systemDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int launchColor = getSharedPreferences(APPEARANCE_PREFS, MODE_PRIVATE)
+            .getInt("color", Color.parseColor(systemDark ? "#242329" : "#F7F5F1"));
+        getWindow().getDecorView().setBackgroundColor(launchColor);
+        getBridge().getWebView().setBackgroundColor(launchColor);
+        if (getBridge().getWebView().getParent() instanceof View) ((View) getBridge().getWebView().getParent()).setBackgroundColor(launchColor);
         getBridge().getWebView().getSettings().setSupportZoom(false);
         getBridge().getWebView().getSettings().setBuiltInZoomControls(false);
         getBridge().getWebView().getSettings().setDisplayZoomControls(false);
@@ -64,6 +74,12 @@ public class MainActivity extends BridgeActivity {
         ViewCompat.setOnApplyWindowInsetsListener(getBridge().getWebView(), (v, windowInsets) -> {
             Insets system = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+            if (lastImeVisible == null || lastImeVisible != imeVisible) {
+                lastImeVisible = imeVisible;
+                v.post(() -> getBridge().getWebView().evaluateJavascript(
+                    "window.__lumaImeVisible=" + imeVisible + ";if(typeof window.lumaNativeIme==='function')window.lumaNativeIme(" + imeVisible + ")", null));
+            }
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
             int bottom = Math.max(system.bottom, ime.bottom);
             if (params.leftMargin != system.left || params.topMargin != system.top || params.rightMargin != system.right || params.bottomMargin != bottom) {
@@ -91,6 +107,8 @@ public class MainActivity extends BridgeActivity {
         catch (IllegalArgumentException e) { color = Color.parseColor(dark ? "#242329" : "#F7F5F1"); }
         getWindow().getDecorView().setBackgroundColor(color);
         View web = getBridge().getWebView();
+        web.setBackgroundColor(color);
+        getSharedPreferences(APPEARANCE_PREFS, MODE_PRIVATE).edit().putInt("color", color).apply();
         if (web.getParent() instanceof View) ((View) web.getParent()).setBackgroundColor(color);
         getWindow().setStatusBarColor(color);
         getWindow().setNavigationBarColor(color);

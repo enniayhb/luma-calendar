@@ -270,7 +270,7 @@ test("Selector de fecha según vista: mes directo, semana y día exacto con febr
 
 test("Android recuerda autorización, restaura sin selector, limpia token rechazado y olvida cuenta",async()=>{
  let restored=0,interactive=0,forgot=0,rejected;
- store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:true,onboarded:true,lastSeenVersion:"0.5.4"}));
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:true,onboarded:true,lastSeenVersion:"0.5.5"}));
  globalThis.Capacitor={isNativePlatform:()=>true,getPlatform:()=>"android",Plugins:{LumaGoogle:{
   authorize:async()=>{interactive++;return {accessToken:"never_used",canWrite:true}},
   restore:async options=>{restored++;if(options.rejectedToken)rejected=options.rejectedToken;return {accessToken:restored===1?"old_token":"new_token",canWrite:true,expiresIn:2700}},
@@ -291,7 +291,7 @@ test("Android recuerda autorización, restaura sin selector, limpia token rechaz
 });
 
 test("búsqueda sin texto: calendario, etiqueta, sin etiqueta, fechas, periodo y combinación",async()=>{
- store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:false,onboarded:true,lastSeenVersion:"0.5.4"}));
+ store.set("luma-demo-v1",JSON.stringify({...state(),googleMode:false,onboarded:true,lastSeenVersion:"0.5.5"}));
  await import("../app.js?search051");
  click("tab",{tab:"search"});click("reset-search");
  change({actionChange:"search-tag"},"Académico");
@@ -371,4 +371,27 @@ test("Android 0.5.2: cached months remain and a delayed read cannot overwrite a 
  assert.ok(cached.events.some(e=>e.title==="Creado durante consulta QA"));
  click("today");click("choose-day",{day:ds});assert.match(root.innerHTML,/Evento conservado QA/);
  click("tab",{tab:"settings"});click("setting",{setting:"google"});click("google-disconnect");
+});
+
+test("0.5.5: contextual poses, independent mascot motion, and cleaned holiday summaries",async()=>{
+ const previous=state(); const day=previous.events.find(e=>e.id==="demo-6").startDate;
+ store.set("luma-demo-v1",JSON.stringify({...previous,googleMode:false,onboarded:true,lastSeenVersion:"0.5.5",prefs:{...previous.prefs,mascotMotion:"full",motionMode:"on"},events:[{id:"holiday-qa",title:"Fiesta QA",calendarId:"school",startDate:day,endDate:day,allDay:true,repeat:"none",icon:"calendar-days",description:"Celebración\nPara ocultar las celebraciones, ve a Configuración en Google Calendar > Festivos.",tags:[],exceptions:[],reminders:[]}]}));
+ globalThis.Capacitor=undefined;osReduced=false;
+ await import("../app.js?mascot055");
+ click("tab",{tab:"settings"});click("setting",{setting:"accessibility"});
+ assert.match(root.innerHTML,/Animaciones de Luma/);assert.match(root.innerHTML,/luma-star.webp/);
+ change({pref:"mascotMotion"},"static","select-one");
+ assert.equal(document.documentElement.dataset.mascotMotion,"static");assert.equal(state().prefs.mascotMotion,"full");
+ click("save-appearance");assert.equal(state().prefs.mascotMotion,"static");
+ change({pref:"mascotMotion"},"reduced","select-one");assert.equal(document.documentElement.dataset.mascotMotion,"reduced");
+ click("settings-back");assert.equal(document.documentElement.dataset.mascotMotion,"static");
+ click("setting",{setting:"tutorial"});assert.match(root.innerHTML,/luma-point.webp/);
+ click("tour-next");assert.match(root.innerHTML,/luma-add.webp/);click("tour-next");assert.match(root.innerHTML,/luma-peek.webp/);click("tour-next");assert.match(root.innerHTML,/luma-search.webp/);click("tour-skip");
+ click("tab",{tab:"calendar"});click("view",{view:"month"});click("choose-day",{day:"2039-01-01"});assert.match(root.innerHTML,/luma-rest.webp/);
+ click("tab",{tab:"search"});input({},"no existe zz xx","search-input");assert.match(nodes.get("#search-results").innerHTML,/luma-search.webp/);
+ click("tab",{tab:"agenda"});change({actionChange:"agenda-period"},"range");change({actionChange:"range-start"},day);change({actionChange:"range-end"},day);
+ assert.match(root.innerHTML,/Fiesta QA/);assert.doesNotMatch(root.innerHTML,/Para ocultar las celebraciones/);
+ assert.match(state().events[0].description,/Para ocultar las celebraciones/);
+ click("details",{occ:"holiday-qa@"+day});assert.match(overlays.innerHTML,/Para ocultar las celebraciones/);click("close");
+ click("tab",{tab:"calendar"});click("new");assert.match(overlays.innerHTML,/luma-add.webp/);click("cancel-form");
 });

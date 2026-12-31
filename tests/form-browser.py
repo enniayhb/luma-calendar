@@ -43,10 +43,13 @@ with sync_playwright() as p:
  page.locator('[data-action="welcome-begin"]').click()
  page.locator('[data-action="start-demo"]').click()
  assert page.get_by_role('heading',name='Tu calendario, a tu ritmo').is_visible()
+ assert page.locator('.tour-mascot').get_attribute('data-pose')=='point'
+ page.wait_for_function("document.querySelector('.tour-mascot')?.complete && document.querySelector('.tour-mascot')?.naturalWidth>0")
  saved_before=page.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).events")
  page.locator('[data-action="tour-choice"][data-key="view"][data-value="Semana"]').click()
  assert page.locator('.mini-week').is_visible()
  page.locator('[data-action="tour-next"]').click()
+ assert page.locator('.tour-mascot').get_attribute('data-pose')=='add'
  page.locator('[data-action="tour-choice"][data-key="created"]').click()
  assert page.get_by_text('¡Listo! No se creó ningún evento real.').is_visible()
  page.locator('[data-action="tour-next"]').click()
@@ -144,11 +147,21 @@ with sync_playwright() as p:
  page.locator('[data-action="setting"][data-setting="appearance"]').click()
  page.locator('[data-action="theme"][data-value="dark"]').click()
  assert page.locator('html').get_attribute('data-resolved-theme')=='dark'
- assert page.evaluate("getComputedStyle(document.querySelector('.dock-item .icon')).color")=='rgb(230, 221, 236)'
+ assert page.evaluate("getComputedStyle(document.querySelector('.dock-item .icon')).color")=='rgb(243, 239, 245)'
  page.locator('[data-action="theme"][data-value="light"]').click()
  assert page.locator('nav.dock').count()==0 and page.locator('.dock-sample').count()==1
  assert page.locator('.appearance-save').is_visible()
+ assert page.locator('.dock-preview-section').count()==1
+ assert page.evaluate("document.querySelector('.dock-preview-section').previousElementSibling.querySelector('[data-pref=glass]')!==null")
  page.locator('[data-action="save-appearance"]').click()
+ page.locator('[data-action="settings-back"]').click()
+ page.locator('[data-action="setting"][data-setting="accessibility"]').click()
+ page.locator('[data-action="choose-list"][data-key="mascotMotion"]').click()
+ page.locator('.choice-option').filter(has_text='Mascota estática').click()
+ assert page.locator('html').get_attribute('data-mascot-motion')=='static'
+ assert page.locator('.motion-mascot').evaluate("e=>getComputedStyle(e).animationName")=='none'
+ page.locator('[data-action="save-appearance"]').click()
+ assert page.evaluate("JSON.parse(localStorage.getItem('luma-demo-v1')).prefs.mascotMotion")=='static'
  page.locator('[data-action="settings-back"]').click()
  page.locator('[data-action="setting"][data-setting="tutorial"]').click()
  page.locator('[data-action="tour-skip"]').click()
@@ -166,6 +179,12 @@ with sync_playwright() as p:
  page.locator('.choice-option').filter(has_text='Escuela').click()
  assert page.locator('#search-results .event-card').count()>0
  page.locator('#search-input').fill('Seminario')
+ page.evaluate("window.lumaNativeIme(true)")
+ page.wait_for_function("document.documentElement.dataset.keyboard==='open'")
+ assert not page.locator('nav.dock').is_visible()
+ page.evaluate("window.lumaNativeIme(false)")
+ page.wait_for_function("document.documentElement.dataset.keyboard==='closed'")
+ assert page.locator('nav.dock').is_visible()
  assert page.locator('#search-results .event-card').count()>0
  assert all('Seminario' in t for t in page.locator('#search-results .event-card').all_inner_texts())
  page.locator('[data-action="reset-search"]').click()
@@ -276,6 +295,7 @@ with sync_playwright() as p:
  page.locator('#luma-splash').wait_for(state='detached')
  assert page.get_by_role('heading', name='Novedades de Luma').is_visible()
  assert page.locator('.news-hero .star-field i').count()==22
+ assert page.locator('.news-mascot').get_attribute('data-pose')=='star'
  page.locator('[data-action="news-continue"]').click()
  assert page.locator('.day-cell.today.selected').count()==1
  page.reload()
@@ -289,7 +309,7 @@ with sync_playwright() as p:
  if(localStorage.getItem('luma-demo-v1'))return;
  const d=new Date(), iso=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
  const yesterday=new Date(d);yesterday.setDate(yesterday.getDate()-1);
- localStorage.setItem('luma-demo-v1',JSON.stringify({onboarded:true,lastSeenVersion:'0.5.4',prefs:{defaultView:'day',hourStart:'08:00'},events:[{id:'overnight-qa',title:'Prueba nocturna',calendarId:'school',startDate:iso(yesterday),endDate:iso(d),startTime:'23:30',endTime:'10:00',allDay:false,repeat:'none',tags:[],icon:'clock',reminders:[],exceptions:[]}]}))
+ localStorage.setItem('luma-demo-v1',JSON.stringify({onboarded:true,lastSeenVersion:'0.5.5',prefs:{defaultView:'day',hourStart:'08:00'},events:[{id:'overnight-qa',title:'Prueba nocturna',calendarId:'school',startDate:iso(yesterday),endDate:iso(d),startTime:'23:30',endTime:'10:00',allDay:false,repeat:'none',tags:[],icon:'clock',reminders:[],exceptions:[]}]}))
  })()""")
  overnight.goto(url)
  overnight.locator('#luma-splash').wait_for(state='detached')
